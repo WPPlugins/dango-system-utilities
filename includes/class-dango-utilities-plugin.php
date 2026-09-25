@@ -86,6 +86,10 @@ final class Dango_Utilities_Plugin {
         $assets = new Dango_Utilities_Assets();
         $assets->register();
 
+        $tasks = new Dango_Utilities_Tasks();
+        $tasks->register();
+        add_filter( 'dango_utilities_scheduled_tasks', array( $this, 'register_tasks' ), 5 );
+
         $this->admin->register();
 
         /**
@@ -134,15 +138,53 @@ final class Dango_Utilities_Plugin {
             return;
         }
 
+        $this->run_maintenance_now();
+    }
+
+    /**
+     * The maintenance pass itself, without the "is it switched on" guard, so
+     * the Background Jobs panel can run it on demand even while the weekly
+     * schedule is off.
+     */
+    public function run_maintenance_now(): void {
         $summary_days = (int) $this->settings->get( 'search_analytics', 'summary_retention_days', 90 );
         $recent_days  = (int) $this->settings->get( 'search_analytics', 'recent_retention_days', 30 );
-        Dango_Utilities_DB::purge_search_data( $summary_days, $recent_days );
+        $purged       = Dango_Utilities_DB::purge_search_data( $summary_days, $recent_days );
 
         delete_transient( 'dango_utilities_ttfb' );
         delete_transient( 'dango_utilities_autoload_size' );
 
         // Let modules hook their own plugin-only cleanup onto the same schedule.
         do_action( 'dango_utilities_weekly_maintenance_run' );
+
+        Dango_Utilities_Tasks::report(
+            array(
+                'summary' => sprintf(
+                    /* translators: 1: search summary rows removed, 2: search log rows removed, 3: cached entries removed */
+                    __( 'Removed %1$s old search summary row(s), %2$s search log row(s) and %3$s cached entry(ies).', 'dango-system-utilities' ),
+                    number_format_i18n( (int) $purged['summary_deleted'] ),
+                    number_format_i18n( (int) $purged['recent_deleted'] ),
+                    number_format_i18n( (int) $purged['transients_deleted'] )
+                ),
+            )
+        );
+    }
+
+    /**
+     * This plugin's own background jobs, for the Background Jobs panel.
+     *
+     * @param array $tasks Jobs registered so far.
+     */
+    public function register_tasks( array $tasks ): array {
+        $tasks['maintenance'] = array(
+            'label'       => __( 'Weekly maintenance', 'dango-system-utilities' ),
+            'description' => __( 'Prunes search analytics older than your retention settings and clears this plugin\'s cached report data. Never touches anything else.', 'dango-system-utilities' ),
+            'hook'        => self::MAINTENANCE_HOOK,
+            'callback'    => array( $this, 'run_maintenance_now' ),
+            'button'      => __( 'Run maintenance now', 'dango-system-utilities' ),
+        );
+
+        return $tasks;
     }
 
     public function activation_redirect(): void {
@@ -164,6 +206,7 @@ final class Dango_Utilities_Plugin {
         require_once DANGO_UTILITIES_DIR . 'includes/class-dango-utilities-settings.php';
         require_once DANGO_UTILITIES_DIR . 'includes/class-dango-utilities-db.php';
         require_once DANGO_UTILITIES_DIR . 'includes/class-dango-utilities-cron.php';
+        require_once DANGO_UTILITIES_DIR . 'includes/class-dango-utilities-tasks.php';
         require_once DANGO_UTILITIES_DIR . 'includes/class-dango-utilities-admin.php';
         require_once DANGO_UTILITIES_DIR . 'includes/class-dango-utilities-assets.php';
     }

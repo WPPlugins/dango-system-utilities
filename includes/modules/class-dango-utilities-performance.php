@@ -27,6 +27,14 @@ final class Dango_Utilities_Performance {
             add_action( 'init', array( $this, 'disable_embeds' ), 9999 );
         }
 
+        if ( $this->settings->get( 'performance', 'disable_jquery_migrate', false ) ) {
+            add_action( 'wp_default_scripts', array( $this, 'drop_jquery_migrate' ) );
+        }
+
+        if ( $this->settings->get( 'performance', 'disable_guest_dashicons', false ) ) {
+            add_action( 'wp_enqueue_scripts', array( $this, 'drop_guest_dashicons' ), 100 );
+        }
+
         add_action( 'admin_post_dango_utilities_clear_transients', array( $this, 'clear_transients' ) );
         add_action( 'admin_post_dango_utilities_clear_expired_transients', array( $this, 'clear_expired_transients' ) );
         add_action( 'admin_post_dango_utilities_purge_revisions', array( $this, 'purge_revisions' ) );
@@ -69,6 +77,51 @@ final class Dango_Utilities_Performance {
         if ( 'disable' === $this->settings->get( 'performance', 'heartbeat_control', 'default' ) ) {
             wp_deregister_script( 'heartbeat' );
         }
+    }
+
+    /**
+     * Load jQuery on the front end without jQuery Migrate.
+     *
+     * Migrate is a compatibility shim for code written against jQuery 1.x. Core
+     * makes 'jquery' a bundle of 'jquery-core' plus 'jquery-migrate', so the
+     * shim is loaded on every page whether anything needs it or not. This
+     * rewrites the bundle's dependencies on the front end only — the admin is
+     * where old plugin code most often still relies on it, so it is left alone.
+     *
+     * @param WP_Scripts $scripts Core script registry.
+     */
+    public function drop_jquery_migrate( $scripts ): void {
+        if ( is_admin() || ! isset( $scripts->registered['jquery'] ) ) {
+            return;
+        }
+
+        $jquery = $scripts->registered['jquery'];
+        if ( is_array( $jquery->deps ) ) {
+            $jquery->deps = array_values( array_diff( $jquery->deps, array( 'jquery-migrate' ) ) );
+        }
+    }
+
+    /**
+     * Stop loading the Dashicons font for visitors who are not logged in.
+     *
+     * Dashicons is the admin icon font. Core enqueues it on the front end only
+     * for the admin bar, which a logged-out visitor never sees — yet plenty of
+     * themes and plugins enqueue it for everyone, which puts ~35 KB of CSS and
+     * a font file on every public page.
+     *
+     * This dequeues the handle; it deliberately does not deregister it. A
+     * stylesheet that lists 'dashicons' as a dependency still pulls it in,
+     * because deregistering would make WordPress drop that dependent
+     * stylesheet altogether. The case this can break is front-end markup that
+     * shows a Dashicon without declaring the dependency — which is why it is
+     * off by default.
+     */
+    public function drop_guest_dashicons(): void {
+        if ( is_user_logged_in() ) {
+            return;
+        }
+
+        wp_dequeue_style( 'dashicons' );
     }
 
     public function limit_revisions( $num, WP_Post $post ): int {

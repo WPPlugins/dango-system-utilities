@@ -96,7 +96,7 @@ final class Dango_Utilities_Data_Purging {
         echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="dango-inline-form">';
         echo '<input type="hidden" name="action" value="' . esc_attr( $action ) . '">';
         wp_nonce_field( $action );
-        echo '<p><button class="button ' . esc_attr( $danger ? 'button-link-delete' : 'button-secondary' ) . '" type="submit" ' . ( $danger ? 'onclick="return confirm(\'This deletes System Utilities search analytics data. Continue?\')"' : '' ) . '>' . esc_html( $label ) . '</button></p>';
+        echo '<p><button class="button ' . esc_attr( $danger ? 'button-link-delete' : 'button-secondary' ) . '" type="submit" ' . ( $danger ? 'data-confirm="' . esc_attr__( 'This deletes System Utilities search analytics data. Continue?', 'dango-system-utilities' ) . '"' : '' ) . '>' . esc_html( $label ) . '</button></p>';
         echo '<p class="description">' . esc_html( $description ) . '</p>';
         echo '</form>';
     }

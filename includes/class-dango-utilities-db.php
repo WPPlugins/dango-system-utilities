@@ -319,10 +319,16 @@ final class Dango_Utilities_DB {
     public static function purge_search_data( int $summary_days, int $recent_days ): array {
         global $wpdb;
 
+        // search_date is the site's own calendar day (see
+        // Dango_Utilities_Search_Analytics::site_date()), so the cut-off is too.
+        // Comparing it against UTC_DATE() kept or dropped a day early or late
+        // depending on which side of UTC the site sits.
+        $cutoff = gmdate( 'Y-m-d', current_time( 'timestamp' ) - ( max( 0, $summary_days ) * DAY_IN_SECONDS ) ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
+
         $summary_deleted = (int) $wpdb->query(
             $wpdb->prepare(
-                'DELETE FROM ' . self::search_summary_table() . ' WHERE search_date < DATE_SUB(UTC_DATE(), INTERVAL %d DAY)',
-                $summary_days
+                'DELETE FROM ' . self::search_summary_table() . ' WHERE search_date < %s',
+                $cutoff
             )
         );
 

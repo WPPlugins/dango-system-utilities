@@ -559,11 +559,6 @@
 .dango-check-good .dango-check-icon { color: #0f834d; }
 .dango-check-warn .dango-check-icon { color: #b45309; }
 .dango-check-bad .dango-check-icon { color: #b91c1c; }
-.dango-help { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; background: #64748b; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; cursor: help; vertical-align: middle; text-decoration: none; }
-.dango-help:focus { outline: 2px solid #2271b1; outline-offset: 1px; }
-.dango-help .dango-help-bubble { visibility: hidden; opacity: 0; position: absolute; z-index: 100; bottom: 140%; left: 50%; transform: translateX(-50%); width: 260px; max-width: 60vw; background: #1e293b; color: #f8fafc; font-size: 12px; font-weight: 400; line-height: 1.5; text-align: left; padding: 10px 12px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.25); transition: opacity .12s ease; pointer-events: none; white-space: normal; }
-.dango-help .dango-help-bubble::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #1e293b; }
-.dango-help:hover .dango-help-bubble, .dango-help:focus .dango-help-bubble { visibility: visible; opacity: 1; }
 .dango-bands-table { border-collapse: collapse; margin: 6px 0 10px; }
 .dango-bands-table th, .dango-bands-table td { padding: 4px 8px; text-align: left; }
 .dango-bands-table input { width: 110px; }
@@ -745,4 +740,183 @@
 @media screen and (max-width: 600px) {
     .dango-rec-list li { grid-template-columns: 1fr; }
     .dango-rec-list li a { grid-row: auto; grid-column: 1; justify-self: start; }
+}
+
+/* ==========================================================================
+   Help bubbles, floating layer (2.6.0)
+
+   The bubble used to be positioned inside the "?" it belongs to. The "?" sits
+   in the label column, a few pixels from the admin menu, so a centred bubble
+   ran off to the left — and a later duplicate rule gave it z-index 100, below
+   the admin menu's 9990, so it was drawn underneath the sidebar. admin.js now
+   copies the bubble into one layer on <body>, positioned against the viewport
+   and kept clear of the menu. The in-place bubble above stays as the no-JS
+   fallback and is hidden once the script has taken over.
+   ========================================================================== */
+
+.dango-js-help .dango-help .dango-help-bubble {
+    display: none;
+}
+
+.dango-help-floating {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: auto;
+    transform: none;
+    z-index: 100050; /* above the admin menu (9990) and admin bar (99999) */
+    max-width: calc(100vw - 24px);
+}
+
+.dango-help-floating.is-visible {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+}
+
+.dango-help-floating::after {
+    left: var(--dango-arrow-x, 50%);
+}
+
+.dango-help-floating.is-below::after {
+    top: auto;
+    bottom: 100%;
+    border-color: transparent transparent #0f172a transparent;
+}
+
+/* ==========================================================================
+   Background jobs (2.6.0)
+   ========================================================================== */
+
+.dango-tasks-table td {
+    vertical-align: middle;
+}
+
+.dango-tasks-table .dango-tasks-action {
+    width: 210px;
+    text-align: right;
+}
+
+.dango-task-off td {
+    opacity: .6;
+}
+
+.dango-task-run {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.dango-check .dango-task-run {
+    flex: 0 0 auto;
+}
+
+.dango-task-status {
+    font-size: 12px;
+    color: #64748b;
+    max-width: 260px;
+    text-align: right;
+}
+
+.dango-task-status.is-good { color: #0f834d; }
+.dango-task-status.is-bad  { color: #b91c1c; }
+
+.dango-task-run .button.is-busy::after {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-left: 6px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -1px;
+    animation: dango-spin .7s linear infinite;
+}
+
+@keyframes dango-spin {
+    to { transform: rotate(360deg); }
+}
+
+.dango-task-bar {
+    display: block;
+    width: 180px;
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.dango-task-bar[hidden] {
+    display: none;
+}
+
+.dango-task-bar span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: #2271b1;
+    transition: width .25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dango-task-run .button.is-busy::after { animation: none; }
+    .dango-task-bar span { transition: none; }
+}
+
+/* ==========================================================================
+   Search report: counting status and live re-check (2.6.0)
+   ========================================================================== */
+
+.dango-search-counting {
+    margin: 12px 0 4px;
+}
+
+.dango-search-counting ul {
+    margin: 6px 0 0 18px;
+    list-style: disc;
+}
+
+.dango-search-counting li {
+    margin: 2px 0;
+}
+
+.dango-recheck-cell {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.dango-recheck-cell.is-fixed { color: #0f834d; font-weight: 600; }
+.dango-recheck-cell.is-still { color: #b91c1c; }
+
+@media screen and (max-width: 782px) {
+    .dango-tasks-table .dango-tasks-action {
+        width: auto;
+    }
+    .dango-task-run {
+        align-items: flex-start;
+    }
+    .dango-task-status {
+        text-align: left;
+    }
+}
+
+/* Add-ons tab comparison: totals and per-group counts (2.6.0). */
+.dango-compare-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 18px 0 0;
+    max-width: 860px;
+}
+
+.dango-compare tr.dango-compare-group td.dango-compare-count {
+    text-align: center;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.dango-compare tr.dango-compare-addon td {
+    background: #fffbeb;
 }

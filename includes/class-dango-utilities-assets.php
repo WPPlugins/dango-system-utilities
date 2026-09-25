@@ -23,5 +23,23 @@ final class Dango_Utilities_Assets {
         wp_enqueue_style( 'dango-utilities-admin', DANGO_UTILITIES_URL . 'assets/admin.css', array(), DANGO_UTILITIES_VERSION );
         wp_enqueue_style( 'dango-utilities-pro-admin', DANGO_UTILITIES_URL . 'assets/pro-admin.css', array( 'dango-utilities-admin' ), DANGO_UTILITIES_VERSION );
         wp_enqueue_script( 'dango-utilities-admin', DANGO_UTILITIES_URL . 'assets/admin.js', array( 'jquery', 'wp-color-picker' ), DANGO_UTILITIES_VERSION, true );
+
+        wp_localize_script(
+            'dango-utilities-admin',
+            'dangoUtilities',
+            array(
+                'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
+                'taskNonce'  => wp_create_nonce( Dango_Utilities_Tasks::NONCE ),
+                'searchNonce' => wp_create_nonce( 'dango_utilities_search_recheck' ),
+                'i18n'       => array(
+                    'running'      => __( 'Running…', 'dango-system-utilities' ),
+                    'failed'       => __( 'That did not finish. Try again, or check the server error log.', 'dango-system-utilities' ),
+                    'checking'     => __( 'Checking…', 'dango-system-utilities' ),
+                    'nowFinds'     => __( 'Now finds %s', 'dango-system-utilities' ),
+                    'stillNothing' => __( 'Still nothing', 'dango-system-utilities' ),
+                    'noSearch'     => __( 'Nothing on this tab matches “%s”.', 'dango-system-utilities' ),
+                ),
+            )
+        );
     }
 }

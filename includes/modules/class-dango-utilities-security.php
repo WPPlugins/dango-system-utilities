@@ -25,6 +25,14 @@ final class Dango_Utilities_Security {
         if ( $this->settings->get( 'security', 'disable_pingbacks', false ) ) {
             $this->disable_pingbacks();
         }
+
+        // Application passwords let a user mint long-lived credentials for the
+        // REST API and XML-RPC that bypass the login form — and with it any
+        // CAPTCHA, lockout or two-factor check in front of it. Most sites never
+        // use them, and the ones that do know they do.
+        if ( $this->settings->get( 'security', 'disable_app_passwords', false ) ) {
+            add_filter( 'wp_is_application_passwords_available', '__return_false' );
+        }
     }
 
     /**
@@ -128,6 +136,17 @@ final class Dango_Utilities_Security {
             echo '<span class="dango-success">' . esc_html__( 'Disabled — no outbound pings, no incoming pingback endpoint', 'dango-system-utilities' ) . '</span>';
         } else {
             echo '<span class="dango-error">' . esc_html__( 'Enabled (this site will make an HTTP request to every URL you link to, and accepts pingback spam)', 'dango-system-utilities' ) . '</span>';
+        }
+        echo '</td></tr>';
+
+        // Application passwords — read through core's own function so a
+        // restriction applied by something else is reported too.
+        $app_passwords_on = function_exists( 'wp_is_application_passwords_available' ) && wp_is_application_passwords_available();
+        echo '<tr><th>' . esc_html__( 'Application Passwords', 'dango-system-utilities' ) . '</th><td>';
+        if ( $app_passwords_on ) {
+            echo '<span class="dango-error">' . esc_html__( 'Available (users can create API credentials that skip the login form and its protections)', 'dango-system-utilities' ) . '</span>';
+        } else {
+            echo '<span class="dango-success">' . esc_html__( 'Unavailable / Secured', 'dango-system-utilities' ) . '</span>';
         }
         echo '</td></tr>';
 

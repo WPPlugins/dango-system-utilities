@@ -32,6 +32,7 @@ delete_option( 'dango_utilities_paused_crons' );
 delete_option( 'dango_utilities_custom_schedules' );
 delete_option( 'dango_utilities_email_log' );
 delete_option( 'dango_utilities_searchmeter_migrated' );
+delete_option( 'dango_utilities_task_runs' );
 
 // ---- Transients ----
 // Named ones first, then a prefix sweep for the hash-keyed analytics caches

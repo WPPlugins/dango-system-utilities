@@ -4,7 +4,7 @@ Tags: admin, cron, woocommerce, search analytics, diagnostics
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.5.8
+Stable tag: 2.6.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -22,11 +22,12 @@ Included modules:
 * **Cron Manager** — inspect, run, pause and delete scheduled events, and register custom schedules.
 * **WooCommerce Utilities** — password policy rules and presets, international phone sanitization and E.164 validation, auto-updating cart quantities, a one-click empty cart button, auto-completion of virtual and downloadable orders, and weight-based shipping bands.
 * **Order Analytics** — revenue, pipeline, rejection rate, average order value, order status distribution, top products, and channel and city performance showing orders received versus delivered per traffic source and per destination city. Computed with single-query SQL aggregation on both High-Performance Order Storage and legacy order tables.
-* **Search Analytics** — admin-only recording of visitor search terms, top searches, zero-result keywords, CSV export, and a one-click import from Search Meter.
+* **Search Analytics** — admin-only recording of visitor search terms, top searches, zero-result keywords, CSV export, and a one-click import from Search Meter. The report says plainly what is and is not counted, and a "Check again now" button re-runs every zero-result term against your site as it is today.
 * **CAPTCHA** — Cloudflare Turnstile on the login, registration, lost-password and comment forms, with a light/dark/auto widget theme.
-* **Performance** — Heartbeat API throttling, post revision capping, removal of asset query strings, and switches to disable core emoji and oEmbed scripts.
-* **Security** — switches to disable XML-RPC, the theme and plugin file editor, WordPress version fingerprints, and pingbacks and trackbacks (which also stops the outbound request WordPress makes to every URL you link to).
+* **Performance** — Heartbeat API throttling, post revision capping, removal of asset query strings, switches to disable core emoji and oEmbed scripts, and switches to drop jQuery Migrate on the front end and the Dashicons font for logged-out visitors.
+* **Security** — switches to disable XML-RPC, the theme and plugin file editor, WordPress version fingerprints, pingbacks and trackbacks (which also stops the outbound request WordPress makes to every URL you link to), and application passwords — the API login route that bypasses the login form and anything protecting it.
 * **Plugin-only Data Purging** — manual purge buttons and an optional weekly maintenance task.
+* **Background Jobs** — one panel listing every scheduled job, what it did last time, when it runs next, and a button to run it now instead of waiting.
 * **Extra Lightweight Tools** — admin notice manager, failed login alerts, maintenance mode, security headers, an email attempt log, and a plugin/theme inventory CSV export.
 
 Every setting carries a help bubble giving what it does, the WordPress default, what is recommended, and what you give up by enabling it. The Overview tab lists the recommended settings not currently in place and can apply them in one click; nothing is changed until you press the button, and every change is named first.
@@ -59,7 +60,7 @@ The only outbound connection it can make is to Cloudflare Turnstile, and only af
 
 DANGO also sells Dango System Utilities Pro, a separate plugin distributed from solutions.dango.pk. It is not required, is not bundled here, and no part of this plugin is disabled, limited, or reserved for it. Installing it adds further modules of its own; removing it leaves everything in this plugin working exactly as before.
 
-It also extends some of the modules above. Order Analytics, for example, gains cross-dimensional reports the free plugin does not attempt: which traffic sources convert in which cities, and which convert on phones as against computers. The CAPTCHA module gains Google reCAPTCHA v3 as an alternative provider, WooCommerce account and checkout placements, and an IP allowlist. None of that code ships in this plugin, and the Cloudflare Turnstile protection included here is complete without it. If you install the add-on and later remove it, the CAPTCHA module falls back to Turnstile and keeps working.
+It also extends some of the modules above. Order Analytics, for example, gains cross-dimensional reports the free plugin does not attempt: which traffic sources convert in which cities, and which convert on phones as against computers. It also adds scheduled jobs of its own — a broken link scanner that checks links to other sites and to your own pages, file integrity checks, cache warm-up, database cleanup, uptime checks and emailed reports — which appear in the Background Jobs panel and can be run on demand from there, and an admin activity log recording who changed plugins, themes, users, content and settings. The CAPTCHA module gains Google reCAPTCHA v3 as an alternative provider, WooCommerce account and checkout placements, and an IP allowlist. None of that code ships in this plugin, and the Cloudflare Turnstile protection included here is complete without it. If you install the add-on and later remove it, the CAPTCHA module falls back to Turnstile and keeps working.
 
 == Installation ==
 
@@ -90,6 +91,18 @@ Yes. Dango System Utilities Pro is a separate plugin available from DANGO. You i
 1. Dango System Utilities settings page.
 
 == Changelog ==
+
+= 2.6.0 =
+* New: Background Jobs, on the Tools tab and summarised on the Overview. Every scheduled job is listed with what it did last time, when it runs next, and a "Run now" button — so nothing has to wait for WP-Cron, and it is clear whether a job actually ran. A long job runs in short passes with a progress bar instead of hitting PHP's time limit.
+* Fixed: help bubbles were drawn underneath the admin menu. The "?" sits beside the sidebar, the bubble was centred on it, and a duplicate style rule stacked it below the menu. Bubbles are now positioned against the screen, kept clear of the menu and admin bar, flip below the "?" when there is no room above, and open with a tap on touch screens.
+* Search Analytics: a "What is counted here" panel on the report. Searches made while logged in as an administrator are deliberately not counted — including the report's own Test buttons — which is the usual reason a count seems not to move. The panel says so, along with the bot, term-length and page-cache rules.
+* Search Analytics: "Check again now" runs every term under Unsuccessful Searches against your site as a logged-out visitor would, and marks the ones that return results today. The recorded history is left untouched. The Results column is now labelled "Results (last search)", which is what it always showed.
+* Search Analytics: weekly maintenance compared search dates against UTC rather than the site's own date, so on sites far from UTC the retention window ran a day early or late.
+* New: remove jQuery Migrate on the front end. Admin screens keep it.
+* New: stop loading the Dashicons font for logged-out visitors. Stylesheets that declare it as a dependency still get it.
+* New: disable application passwords — long-lived API credentials that are checked without the login form, so CAPTCHA, lockouts and two-factor never see them.
+* The Add-ons tab now totals what this plugin includes and what the add-on adds, with counts per group.
+* The remaining confirmation prompts in the Cron Manager and data purging tools no longer use inline onclick handlers; they go through the plugin's enqueued admin script like every other prompt.
 
 = 2.5.8 =
 * Settings screens are grouped and boxed. Every module, including the ones the paid add-on contributes, now sits in its own card under a section heading, instead of running together as one unbroken column of fields — the Security tab in particular was a wall of inputs with nothing marking where one feature ended and the next began.

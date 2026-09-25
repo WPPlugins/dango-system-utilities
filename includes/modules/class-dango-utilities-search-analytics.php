@@ -72,6 +72,7 @@ final class Dango_Utilities_Search_Analytics {
         add_action( 'admin_post_dango_utilities_export_search_zero', array( $this, 'export_zero_results' ) );
         add_action( 'admin_post_dango_utilities_reset_search_data_from_search', array( $this, 'reset_search_data' ) );
         add_action( 'admin_post_dango_utilities_migrate_search_data', array( $this, 'migrate_search_data' ) );
+        add_action( 'wp_ajax_dango_utilities_search_recheck', array( $this, 'ajax_recheck_terms' ) );
 
         if ( $this->settings->get( 'search_analytics', 'dashboard_widget_enabled', false ) ) {
             add_action( 'wp_dashboard_setup', array( $this, 'register_dashboard_widget' ) );
@@ -395,6 +396,7 @@ final class Dango_Utilities_Search_Analytics {
 
         // KPI Cards for Selected Timeframe
         $this->render_overview_cards_for_period( $selected_days, $valid_periods[ $period ]['label'] );
+        $this->render_counting_status();
 
         // Live Term Instant Search Filter Input
         echo '<div style="margin:20px 0 15px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:12px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 1px 2px rgba(0,0,0,0.03);">';
@@ -432,8 +434,106 @@ final class Dango_Utilities_Search_Analytics {
         echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:40px;padding-top:20px;border-top:1px solid #e2e8f0;">';
         echo '<input type="hidden" name="action" value="dango_utilities_reset_search_data_from_search">';
         wp_nonce_field( 'dango_utilities_reset_search_data_from_search' );
-        echo '<p><button class="button button-link-delete" onclick="return confirm(\'Are you sure you want to delete all recorded search history and summary analytics? This cannot be undone.\')">' . esc_html__( 'Reset All Search Analytics Data', 'dango-system-utilities' ) . '</button></p>';
+        echo '<p><button type="submit" class="button button-link-delete" data-confirm="' . esc_attr__( 'Delete all recorded search history and summary analytics? This cannot be undone.', 'dango-system-utilities' ) . '">' . esc_html__( 'Reset All Search Analytics Data', 'dango-system-utilities' ) . '</button></p>';
         echo '</form>';
+    }
+
+    /**
+     * Say plainly what is and is not being counted.
+     *
+     * The single most common "the numbers are wrong" report has nothing to do
+     * with the numbers: a site owner searches their own shop while logged in to
+     * check the report, those searches are deliberately ignored, and the count
+     * does not move. The second is a page cache serving the search page without
+     * WordPress running at all. Both are invisible unless the report says so.
+     */
+    private function render_counting_status(): void {
+        $notes = array();
+
+        if ( $this->settings->get( 'search_analytics', 'ignore_admin_searches', true ) && current_user_can( 'manage_options' ) ) {
+            $notes[] = __( 'Searches made while logged in as an administrator are not counted — that includes you, and the "Test" buttons below. To see a search being counted, search from a private browser window.', 'dango-system-utilities' );
+        }
+
+        if ( $this->settings->get( 'search_analytics', 'ignore_bots', true ) ) {
+            $notes[] = __( 'Crawlers, uptime monitors and scripts are not counted, and neither is a request with no browser identification.', 'dango-system-utilities' );
+        }
+
+        $min = absint( $this->settings->get( 'search_analytics', 'min_term_length', 2 ) );
+        if ( $min > 1 ) {
+            $notes[] = sprintf(
+                /* translators: %s: minimum number of characters */
+                _n( 'Terms shorter than %s character are not counted.', 'Terms shorter than %s characters are not counted.', $min, 'dango-system-utilities' ),
+                number_format_i18n( $min )
+            );
+        }
+
+        $notes[] = __( 'Only the search results page is counted, once per visit to it. Live suggestions while someone types, and later pages of results, are not searches of their own.', 'dango-system-utilities' );
+        $notes[] = __( '"Results" is how many matches the visitor was shown at their most recent search. It does not change when you add products later — use "Check again now" under Unsuccessful Searches for today\'s numbers.', 'dango-system-utilities' );
+
+        if ( defined( 'WP_CACHE' ) && WP_CACHE ) {
+            $notes[] = __( 'A page cache is active on this site. A search page served from the cache never reaches WordPress, so it cannot be counted. If searches seem to be missing, exclude URLs containing "?s=" from your cache.', 'dango-system-utilities' );
+        }
+
+        echo '<details class="dango-search-counting dango-callout dango-callout-info"><summary><strong>' . esc_html__( 'What is counted here', 'dango-system-utilities' ) . '</strong></summary><ul>';
+        foreach ( $notes as $note ) {
+            echo '<li>' . esc_html( $note ) . '</li>';
+        }
+        echo '</ul></details>';
+    }
+
+    /**
+     * How many results each term finds right now, as a logged-out visitor would
+     * see them. Read-only: the recorded history is left exactly as it was, so a
+     * term that failed last week still shows that it did.
+     */
+    public function ajax_recheck_terms(): void {
+        check_ajax_referer( 'dango_utilities_search_recheck', 'nonce' );
+
+        if ( ! $this->can_view() ) {
+            wp_send_json_error( array( 'message' => __( 'You do not have permission to view search analytics.', 'dango-system-utilities' ) ), 403 );
+        }
+
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each term is sanitized below.
+        $raw   = isset( $_POST['terms'] ) && is_array( $_POST['terms'] ) ? wp_unslash( $_POST['terms'] ) : array();
+        $terms = array_slice( array_unique( array_filter( array_map( 'sanitize_text_field', $raw ) ) ), 0, 50 );
+
+        $counts = array();
+        $fixed  = 0;
+        foreach ( $terms as $term ) {
+            // 'any' honours exclude_from_search, which is what the front-end
+            // search does, and 'publish' is what a visitor is allowed to see —
+            // an administrator's own query would also count private posts.
+            $query = new WP_Query(
+                array(
+                    's'                      => $term,
+                    'post_type'              => 'any',
+                    'post_status'            => 'publish',
+                    'posts_per_page'         => 1,
+                    'fields'                 => 'ids',
+                    'ignore_sticky_posts'    => true,
+                    'update_post_meta_cache' => false,
+                    'update_post_term_cache' => false,
+                )
+            );
+
+            $counts[ $term ] = (int) $query->found_posts;
+            if ( $counts[ $term ] > 0 ) {
+                ++$fixed;
+            }
+        }
+
+        wp_send_json_success(
+            array(
+                'heading' => __( 'Now', 'dango-system-utilities' ),
+                'counts'  => $counts,
+                'summary' => sprintf(
+                    /* translators: 1: terms that now return results, 2: terms checked */
+                    __( '%1$s of %2$s now return results. The history above is unchanged.', 'dango-system-utilities' ),
+                    number_format_i18n( $fixed ),
+                    number_format_i18n( count( $terms ) )
+                ),
+            )
+        );
     }
 
     public function register_dashboard_widget(): void {
@@ -617,7 +717,17 @@ final class Dango_Utilities_Search_Analytics {
             return;
         }
 
-        echo '<table class="widefat striped dango-search-table" style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;"><thead><tr><th style="padding:10px 14px;">' . esc_html__( 'Search Term', 'dango-system-utilities' ) . '</th><th style="width:140px;padding:10px 14px;">' . esc_html__( 'Searches', 'dango-system-utilities' ) . '</th><th style="width:140px;padding:10px 14px;">' . esc_html__( 'Results', 'dango-system-utilities' ) . '</th><th style="width:110px;padding:10px 14px;text-align:right;">' . esc_html__( 'Action', 'dango-system-utilities' ) . '</th></tr></thead><tbody>';
+        // Only the main "unsuccessful" table gets the re-check: it is the one
+        // that goes stale in a way worth acting on, when products are added.
+        $table_id = ( ! $include_successes && '' === $exact_date ) ? 'dango-search-zero' : '';
+        if ( '' !== $table_id ) {
+            echo '<p style="display:flex;align-items:center;gap:10px;margin:0 0 10px;">';
+            echo '<button type="button" class="button" id="dango-search-recheck" data-table="#' . esc_attr( $table_id ) . '">' . esc_html__( 'Check again now', 'dango-system-utilities' ) . '</button>';
+            echo '<span id="dango-search-recheck-status" class="description" role="status" aria-live="polite">' . esc_html__( 'Runs each term below against your site as a logged-out visitor would, to see which have been fixed since.', 'dango-system-utilities' ) . '</span>';
+            echo '</p>';
+        }
+
+        echo '<table' . ( '' !== $table_id ? ' id="' . esc_attr( $table_id ) . '"' : '' ) . ' class="widefat striped dango-search-table" style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;"><thead><tr><th style="padding:10px 14px;">' . esc_html__( 'Search Term', 'dango-system-utilities' ) . '</th><th style="width:140px;padding:10px 14px;">' . esc_html__( 'Searches', 'dango-system-utilities' ) . '</th><th style="width:140px;padding:10px 14px;" title="' . esc_attr__( 'Matches the visitor was shown at their most recent search for this term.', 'dango-system-utilities' ) . '">' . esc_html__( 'Results (last search)', 'dango-system-utilities' ) . '</th><th style="width:110px;padding:10px 14px;text-align:right;">' . esc_html__( 'Action', 'dango-system-utilities' ) . '</th></tr></thead><tbody>';
         foreach ( $rows as $row ) {
             $hits_count = (int) $row->hits;
             $hits_badge = ( 0 === $hits_count )
@@ -626,7 +736,7 @@ final class Dango_Utilities_Search_Analytics {
 
             $test_url = add_query_arg( 's', $row->terms, home_url( '/' ) );
 
-            echo '<tr><td class="dango-term-cell" style="padding:10px 14px;font-weight:500;"><strong>' . esc_html( $row->terms ) . '</strong></td><td style="padding:10px 14px;">' . esc_html( number_format_i18n( (int) $row->searches ) ) . '</td><td style="padding:10px 14px;">' . $hits_badge . '</td><td style="padding:10px 14px;text-align:right;"><a href="' . esc_url( $test_url ) . '" target="_blank" rel="noopener" class="button button-small" style="font-size:11px;" title="' . esc_attr__( 'Test this search on live website', 'dango-system-utilities' ) . '">' . esc_html__( 'Test ↗', 'dango-system-utilities' ) . '</a></td></tr>';
+            echo '<tr><td class="dango-term-cell" style="padding:10px 14px;font-weight:500;"><strong>' . esc_html( $row->terms ) . '</strong></td><td style="padding:10px 14px;">' . esc_html( number_format_i18n( (int) $row->searches ) ) . '</td><td style="padding:10px 14px;">' . $hits_badge . '</td><td style="padding:10px 14px;text-align:right;"><a href="' . esc_url( $test_url ) . '" target="_blank" rel="noopener" class="button button-small" style="font-size:11px;" title="' . esc_attr__( 'Open this search on your site. Searches you make while logged in as an administrator are not counted.', 'dango-system-utilities' ) . '">' . esc_html__( 'Test ↗', 'dango-system-utilities' ) . '</a></td></tr>';
         }
         echo '</tbody></table></div>';
     }
@@ -780,7 +890,7 @@ final class Dango_Utilities_Search_Analytics {
             'SELECT searched_at, terms, hits, details FROM ' . Dango_Utilities_DB::search_recent_table() . ' ORDER BY searched_at DESC LIMIT 5000',
             ARRAY_A
         );
-        $this->csv( 'dango-search-recent-log', array( 'Searched At', 'Term', 'Hits', 'Details' ), $rows ?: array() );
+        $this->csv( 'dango-search-recent-log', array( 'Searched At (UTC)', 'Term', 'Hits', 'Details' ), $rows ?: array() );
     }
 
     public function reset_search_data(): void {

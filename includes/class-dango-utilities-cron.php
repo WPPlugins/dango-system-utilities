@@ -25,6 +25,7 @@ final class Dango_Utilities_Cron {
         'dango_pro_email_log_cleanup',
         'dango_pro_integrity_cron',
         'dango_pro_link_scan_cron',
+        'dango_pro_link_scan_continue',
         'dango_pro_login_log_cleanup',
         'dango_pro_pw_expiry_check',
         'dango_pro_reg_auto_reject_check',

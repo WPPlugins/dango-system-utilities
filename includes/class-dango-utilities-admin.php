@@ -578,6 +578,7 @@ final class Dango_Utilities_Admin {
 
         $this->render_recommended_card();
         $this->render_site_checks();
+        $this->render_jobs_overview();
 
         if ( isset( $this->modules['pro_health_dashboard'] ) && method_exists( $this->modules['pro_health_dashboard'], 'render_admin' ) ) {
             echo '<hr style="margin: 24px 0;">';
@@ -856,6 +857,49 @@ final class Dango_Utilities_Admin {
         set_transient( 'dango_utilities_autoload_size', $size, HOUR_IN_SECONDS );
 
         return $size;
+    }
+
+    /**
+     * A one-line-per-job summary of the Background Jobs panel, so the Overview
+     * says what is running on this site without a trip to the Tools tab.
+     */
+    private function render_jobs_overview(): void {
+        $tasks = Dango_Utilities_Tasks::all();
+        if ( empty( $tasks ) ) {
+            return;
+        }
+
+        echo '<h3>' . esc_html__( 'Background jobs', 'dango-system-utilities' ) . '</h3>';
+        echo '<div class="dango-checks">';
+        foreach ( $tasks as $id => $task ) {
+            $available = Dango_Utilities_Tasks::is_available( $task );
+            $state     = $available ? 'good' : 'warn';
+
+            echo '<div class="dango-check dango-check-' . esc_attr( $state ) . '">';
+            echo '<span class="dango-check-icon" aria-hidden="true">' . ( $available ? '&#9679;' : '&#9675;' ) . '</span>';
+            echo '<div class="dango-check-body"><strong>' . esc_html( $task['label'] ) . '</strong>';
+            echo '<span>';
+            if ( $available ) {
+                echo esc_html(
+                    sprintf(
+                        /* translators: 1: last run description, 2: next run description */
+                        __( 'Last: %1$s. Next: %2$s.', 'dango-system-utilities' ),
+                        Dango_Utilities_Tasks::describe_last_run( $id ),
+                        Dango_Utilities_Tasks::describe_next_run( $task )
+                    )
+                );
+            } else {
+                echo esc_html( $task['off_reason'] );
+            }
+            echo '</span></div>';
+            if ( $available ) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it builds.
+                echo Dango_Utilities_Tasks::button( $id, 'button button-small' );
+            }
+            echo '</div>';
+        }
+        echo '</div>';
+        echo '<p><a href="' . esc_url( $this->tab_url( 'tools' ) . '#dango-jobs' ) . '">' . esc_html__( 'All background jobs and their results &rarr;', 'dango-system-utilities' ) . '</a></p>';
     }
 
     /**
@@ -1458,6 +1502,51 @@ final class Dango_Utilities_Admin {
             $this->end_section();
         }
 
+        if ( $this->has_any_module( array( 'pro_login_log', 'pro_activity_log' ) ) ) {
+            $this->group_heading(
+                __( 'Audit trail', 'dango-system-utilities' ),
+                __( 'A record of who signed in, and who changed what, for when something needs explaining.', 'dango-system-utilities' )
+            );
+        }
+
+        if ( $this->addon_section( 'pro_login_log', __( 'Login Activity Log', 'dango-system-utilities' ), __( 'Records every successful and failed sign-in with its time, account and IP address. The log itself is shown below this form.', 'dango-system-utilities' ) ) ) {
+            echo '<table class="form-table"><tbody>';
+            $this->input_row(
+                'dango_utilities_settings[pro_settings][login_log_retention_days]',
+                __( 'Keep login records for (days)', 'dango-system-utilities' ),
+                $p['login_log_retention_days'] ?? 90,
+                'number',
+                false,
+                __( 'Older entries are deleted once a day.', 'dango-system-utilities' ),
+                __( 'How long a sign-in record is kept before it is pruned.', 'dango-system-utilities' ),
+                __( 'Long enough to look back over an incident you only noticed weeks later.', 'dango-system-utilities' ),
+                __( 'Each record holds an IP address, which is personal data in many jurisdictions. Keep it no longer than you have a reason to.', 'dango-system-utilities' ),
+                __( 'Not logged in WordPress core', 'dango-system-utilities' ),
+                __( '90 days', 'dango-system-utilities' )
+            );
+            echo '</tbody></table>';
+            $this->end_section();
+        }
+
+        if ( $this->addon_section( 'pro_activity_log', __( 'Admin Activity Log', 'dango-system-utilities' ), __( 'Records changes made in the dashboard — plugins and themes switched, users and roles changed, content deleted, settings saved — with who did it and when. The log itself is shown below this form.', 'dango-system-utilities' ), true ) ) {
+            echo '<table class="form-table"><tbody>';
+            $this->input_row(
+                'dango_utilities_settings[pro_settings][activity_log_retention_days]',
+                __( 'Keep activity records for (days)', 'dango-system-utilities' ),
+                $p['activity_log_retention_days'] ?? 180,
+                'number',
+                false,
+                __( 'Older entries are removed by the weekly maintenance job.', 'dango-system-utilities' ),
+                __( 'How long a change record is kept before it is pruned.', 'dango-system-utilities' ),
+                __( 'When a setting, a price or a user\'s role changed and nobody remembers doing it, this is the answer.', 'dango-system-utilities' ),
+                __( 'Each record names the account and IP address that made the change. Very busy sites with many editors produce a lot of rows, which is why it is pruned.', 'dango-system-utilities' ),
+                __( 'Not logged in WordPress core', 'dango-system-utilities' ),
+                __( '180 days', 'dango-system-utilities' )
+            );
+            echo '</tbody></table>';
+            $this->end_section();
+        }
+
         if ( $this->has_any_module( $file_addons ) ) {
             $this->group_heading(
                 __( 'Files and uploads', 'dango-system-utilities' ),
@@ -1641,6 +1730,18 @@ final class Dango_Utilities_Admin {
                 __( 'Each scan makes an outbound request per link, which takes server time and can look like crawling to the sites on the other end. Weekly is plenty for most content.', 'dango-system-utilities' ),
                 __( 'No scanning in WordPress core', 'dango-system-utilities' ),
                 __( 'Weekly', 'dango-system-utilities' )
+            );
+            $this->checkbox_row(
+                'dango_utilities_settings[pro_settings][link_scanner_internal]',
+                __( 'Check links to your own site too', 'dango-system-utilities' ),
+                (bool) ( $p['link_scanner_internal'] ?? true ),
+                false,
+                __( 'Also finds links to pages on this site that have been deleted, renamed or moved — the kind a visitor hits as a 404.', 'dango-system-utilities' ),
+                __( 'Includes links whose address is on this site, as well as links to other sites.', 'dango-system-utilities' ),
+                __( 'A renamed product or a deleted page leaves links pointing at it all over your content. These are the broken links you can always fix, because both ends are yours.', 'dango-system-utilities' ),
+                __( 'Each internal link is a request to your own server, so a scan of a large site adds some load while it runs.', 'dango-system-utilities' ),
+                __( 'No scanning in WordPress core', 'dango-system-utilities' ),
+                __( 'Enabled (Checked)', 'dango-system-utilities' )
             );
             echo '</tbody></table>';
             $this->end_section();
@@ -2416,6 +2517,13 @@ final class Dango_Utilities_Admin {
 
     private function render_tab_tools( array $s ): void {
         $this->group_heading(
+            __( 'Background jobs', 'dango-system-utilities' ),
+            __( 'What runs on a schedule, and a button to run any of it now.', 'dango-system-utilities' )
+        );
+        echo '<div id="dango-jobs"></div>';
+        Dango_Utilities_Tasks::render_panel();
+
+        $this->group_heading(
             __( 'Diagnostics and scheduling', 'dango-system-utilities' ),
             __( 'What this site is running on, and what it runs in the background.', 'dango-system-utilities' )
         );
@@ -2653,6 +2761,11 @@ final class Dango_Utilities_Admin {
                     echo '<h3>' . esc_html__( 'Login Activity Log', 'dango-system-utilities' ) . '</h3>';
                     $this->modules['pro_login_log']->render_admin();
                 }
+                if ( isset( $this->modules['pro_activity_log'] ) && method_exists( $this->modules['pro_activity_log'], 'render_admin' ) ) {
+                    echo '<hr style="margin: 28px 0;">';
+                    echo '<h3>' . esc_html__( 'Admin Activity Log', 'dango-system-utilities' ) . '</h3>';
+                    $this->modules['pro_activity_log']->render_admin();
+                }
                 if ( isset( $this->modules['pro_svg_upload'] ) && method_exists( $this->modules['pro_svg_upload'], 'render_admin' ) ) {
                     echo '<hr style="margin: 28px 0;">';
                     echo '<h3>' . esc_html__( 'SVG Upload Sanitizer', 'dango-system-utilities' ) . '</h3>';
@@ -2827,6 +2940,30 @@ final class Dango_Utilities_Admin {
             __( 'Enabled (Checked)', 'dango-system-utilities' )
         );
         $this->checkbox_row(
+            'dango_utilities_settings[performance][disable_jquery_migrate]',
+            __( 'Remove jQuery Migrate on the Front End', 'dango-system-utilities' ),
+            $p['disable_jquery_migrate'] ?? false,
+            false,
+            __( 'Loads jQuery for visitors without the jQuery Migrate compatibility layer. The admin screens keep it.', 'dango-system-utilities' ),
+            __( 'jQuery Migrate restores functions removed from jQuery years ago, so that code written for old versions keeps running. WordPress loads it alongside jQuery on every page by default.', 'dango-system-utilities' ),
+            __( 'One less script (about 13 KB) on every public page that uses jQuery, and no Migrate warnings in the browser console.', 'dango-system-utilities' ),
+            __( 'A theme or plugin that still calls a removed jQuery function will throw an error on the front end — a slider that stops sliding, a menu that stops opening. Check your key pages after switching this on, and switch it back off if anything stops working.', 'dango-system-utilities' ),
+            __( 'Loaded with jQuery in WordPress core', 'dango-system-utilities' ),
+            __( 'Enabled (Checked) on sites with a maintained theme — test your key pages afterwards', 'dango-system-utilities' )
+        );
+        $this->checkbox_row(
+            'dango_utilities_settings[performance][disable_guest_dashicons]',
+            __( 'Don\'t Load Dashicons for Visitors', 'dango-system-utilities' ),
+            $p['disable_guest_dashicons'] ?? false,
+            false,
+            __( 'Stops the admin icon font being loaded on public pages for visitors who are not logged in.', 'dango-system-utilities' ),
+            __( 'Dashicons is the icon font the WordPress admin uses. Logged-out visitors do not see the admin bar, but many themes and plugins enqueue the font for everyone anyway.', 'dango-system-utilities' ),
+            __( 'Saves a stylesheet and a font download (roughly 35 KB) on every page a visitor loads. Logged-in users still get it, so the admin bar is untouched.', 'dango-system-utilities' ),
+            __( 'Front-end markup that shows a Dashicon without declaring it as a dependency will show a blank square instead. Stylesheets that do declare it still load it, on purpose.', 'dango-system-utilities' ),
+            __( 'Loaded whenever something enqueues it', 'dango-system-utilities' ),
+            __( 'Enabled (Checked) if your theme does not use Dashicons on the front end', 'dango-system-utilities' )
+        );
+        $this->checkbox_row(
             'dango_utilities_settings[performance][debug_log_enabled]',
             __( 'Enable plugin debug log', 'dango-system-utilities' ),
             $p['debug_log_enabled'],
@@ -2893,6 +3030,18 @@ final class Dango_Utilities_Admin {
             __( 'You stop being notified when another site links to you, and you stop notifying sites you link to. Already-published posts keep whatever setting they were saved with.', 'dango-system-utilities' ),
             __( 'Enabled in WordPress core', 'dango-system-utilities' ),
             __( 'Disabled (Checked) — almost nobody uses pingbacks any more', 'dango-system-utilities' )
+        );
+        $this->checkbox_row(
+            'dango_utilities_settings[security][disable_app_passwords]',
+            __( 'Disable Application Passwords', 'dango-system-utilities' ),
+            $sec['disable_app_passwords'] ?? false,
+            false,
+            __( 'Removes the "Application Passwords" section from user profiles and refuses API logins that use one.', 'dango-system-utilities' ),
+            __( 'Application passwords are long-lived credentials for the REST API and XML-RPC. They are checked on their own, without the login form, so any CAPTCHA, lockout or two-factor check you have on that form never sees them.', 'dango-system-utilities' ),
+            __( 'Closes a login route that sidesteps every protection on the login form, and removes one more thing a compromised account can quietly create for later.', 'dango-system-utilities' ),
+            __( 'Breaks anything that signs in to this site with one: the WordPress mobile app, some backup and management services, WooCommerce API clients and similar. Existing application passwords stop working immediately; they are not deleted, and work again if you switch this off.', 'dango-system-utilities' ),
+            __( 'Available to every user in WordPress core', 'dango-system-utilities' ),
+            __( 'Enabled (Checked) unless something connects to this site with an application password', 'dango-system-utilities' )
         );
         echo '</tbody></table></div>';
     }
@@ -3631,6 +3780,26 @@ final class Dango_Utilities_Admin {
     private function render_feature_comparison(): void {
         $groups = $this->feature_comparison_rows();
 
+        // A plain count first, so the table reads as "this much is already
+        // yours, and this much more exists" rather than as a list to scan for
+        // what is missing.
+        $here  = 0;
+        $extra = 0;
+        foreach ( $groups as $rows ) {
+            foreach ( $rows as $row ) {
+                if ( $row[1] ) {
+                    ++$here;
+                } else {
+                    ++$extra;
+                }
+            }
+        }
+
+        echo '<div class="dango-compare-summary">';
+        echo '<div class="dango-stat-card"><strong>' . esc_html( number_format_i18n( $here ) ) . '</strong><span>' . esc_html__( 'features included in this plugin, free', 'dango-system-utilities' ) . '</span></div>';
+        echo '<div class="dango-stat-card"><strong>' . esc_html( number_format_i18n( $extra ) ) . '</strong><span>' . esc_html__( 'more that the add-on provides', 'dango-system-utilities' ) . '</span></div>';
+        echo '</div>';
+
         echo '<table class="dango-compare">';
         echo '<thead><tr>';
         echo '<th>' . esc_html__( 'Feature', 'dango-system-utilities' ) . '</th>';
@@ -3642,12 +3811,15 @@ final class Dango_Utilities_Admin {
         $no  = '<span class="dango-no" aria-hidden="true">&#8212;</span><span class="screen-reader-text">' . esc_html__( 'No', 'dango-system-utilities' ) . '</span>';
 
         foreach ( $groups as $group => $rows ) {
-            echo '<tr class="dango-compare-group"><td colspan="3">' . esc_html( $group ) . '</td></tr>';
+            $group_here = count( array_filter( array_column( $rows, 1 ) ) );
+            echo '<tr class="dango-compare-group"><td>' . esc_html( $group ) . '</td>';
+            echo '<td class="dango-compare-count">' . esc_html( number_format_i18n( $group_here ) ) . '</td>';
+            echo '<td class="dango-compare-count">' . esc_html( number_format_i18n( count( $rows ) ) ) . '</td></tr>';
 
             foreach ( $rows as $row ) {
                 list( $label, $in_free ) = $row;
 
-                echo '<tr>';
+                echo '<tr' . ( $in_free ? '' : ' class="dango-compare-addon"' ) . '>';
                 echo '<td>' . esc_html( $label ) . '</td>';
                 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                 echo '<td class="dango-compare-mark">' . ( $in_free ? $yes : $no ) . '</td>';
@@ -3673,6 +3845,7 @@ final class Dango_Utilities_Admin {
             __( 'Performance', 'dango-system-utilities' ) => array(
                 array( __( 'Heartbeat API throttling and post revision limits', 'dango-system-utilities' ), true ),
                 array( __( 'Remove asset query strings, disable core emoji and oEmbed scripts', 'dango-system-utilities' ), true ),
+                array( __( 'Remove jQuery Migrate on the front end, and Dashicons for logged-out visitors', 'dango-system-utilities' ), true ),
                 array( __( 'Scheduled cache warm-up', 'dango-system-utilities' ), false ),
                 array( __( 'Slow query log', 'dango-system-utilities' ), false ),
             ),
@@ -3680,6 +3853,7 @@ final class Dango_Utilities_Admin {
                 array( __( 'Cloudflare Turnstile CAPTCHA on login, registration, lost password and comments', 'dango-system-utilities' ), true ),
                 array( __( 'Hardening switches: disable XML-RPC, the file editor, and version fingerprints', 'dango-system-utilities' ), true ),
                 array( __( 'Disable pingbacks and trackbacks, including outbound self-pings', 'dango-system-utilities' ), true ),
+                array( __( 'Disable application passwords, the API login route that skips the login form', 'dango-system-utilities' ), true ),
                 array( __( 'Google reCAPTCHA v3 as an alternative CAPTCHA provider, with a score threshold', 'dango-system-utilities' ), false ),
                 array( __( 'CAPTCHA on the WooCommerce account and checkout forms', 'dango-system-utilities' ), false ),
                 array( __( 'CAPTCHA IP allowlist', 'dango-system-utilities' ), false ),
@@ -3688,6 +3862,7 @@ final class Dango_Utilities_Admin {
                 array( __( 'File integrity monitoring', 'dango-system-utilities' ), false ),
                 array( __( 'REST API rate limiting and IP filtering', 'dango-system-utilities' ), false ),
                 array( __( 'Login activity log', 'dango-system-utilities' ), false ),
+                array( __( 'Admin activity log: plugins, themes, users, roles, content and settings changes, with CSV export', 'dango-system-utilities' ), false ),
                 array( __( 'Sanitised SVG uploads', 'dango-system-utilities' ), false ),
             ),
             __( 'WooCommerce', 'dango-system-utilities' ) => array(
@@ -3710,12 +3885,13 @@ final class Dango_Utilities_Admin {
             ),
             __( 'Content and media', 'dango-system-utilities' ) => array(
                 array( __( 'Search analytics: top searches, zero-result keywords, CSV export', 'dango-system-utilities' ), true ),
+                array( __( 'Re-check zero-result searches against your catalogue as it is today', 'dango-system-utilities' ), true ),
                 array( __( 'Search Meter one-click import', 'dango-system-utilities' ), true ),
                 array( __( 'Maintenance mode', 'dango-system-utilities' ), true ),
                 array( __( 'Custom maintenance page with countdown and IP bypass', 'dango-system-utilities' ), false ),
                 array( __( 'Post and page cloner', 'dango-system-utilities' ), false ),
                 array( __( 'Redirect manager', 'dango-system-utilities' ), false ),
-                array( __( 'Broken link scanner', 'dango-system-utilities' ), false ),
+                array( __( 'Broken link scanner for links to other sites and to your own pages, with a live progress bar and one-click re-check', 'dango-system-utilities' ), false ),
                 array( __( 'Automatic WebP image conversion', 'dango-system-utilities' ), false ),
                 array( __( 'Media library analyzer', 'dango-system-utilities' ), false ),
                 array( __( 'Product image cleanup and quarantine', 'dango-system-utilities' ), false ),
@@ -3723,6 +3899,8 @@ final class Dango_Utilities_Admin {
             __( 'Tools and diagnostics', 'dango-system-utilities' ) => array(
                 array( __( 'Diagnostics, benchmarks, autoloaded options and database table inspector', 'dango-system-utilities' ), true ),
                 array( __( 'Cron manager: inspect, run, pause and delete scheduled events', 'dango-system-utilities' ), true ),
+                array( __( 'Background jobs panel: what each job did last, when it runs next, and a button to run it now', 'dango-system-utilities' ), true ),
+                array( __( 'Run scans, cache warm-up, database cleanup, uptime checks and reports on demand from that panel', 'dango-system-utilities' ), false ),
                 array( __( 'Plugin-only data purging and weekly maintenance', 'dango-system-utilities' ), true ),
                 array( __( 'Settings backup and one-click site clone', 'dango-system-utilities' ), true ),
                 array( __( 'Recommended-settings checklist, applied in one click', 'dango-system-utilities' ), true ),

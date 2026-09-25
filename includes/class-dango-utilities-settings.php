@@ -46,6 +46,7 @@ final class Dango_Utilities_Settings {
                 'pro_discord'                => false,
                 'pro_web_push'               => false,
                 'pro_gdpr'                   => false,
+                'pro_activity_log'           => false,
                 'pro_registration_approval'  => false,
                 'pro_telegram'               => false,
                 'pro_whatsapp'               => false,
@@ -59,6 +60,8 @@ final class Dango_Utilities_Settings {
                 'remove_query_strings' => false,
                 'disable_emojis'       => false,
                 'disable_embeds'       => false,
+                'disable_jquery_migrate'  => false,
+                'disable_guest_dashicons' => false,
                 'debug_log_enabled'    => false,
             ),
             'security' => array(
@@ -66,6 +69,7 @@ final class Dango_Utilities_Settings {
                 'disable_file_editor' => false,
                 'hide_wp_version'     => false,
                 'disable_pingbacks'   => false,
+                'disable_app_passwords' => false,
             ),
             'diagnostics' => array(
                 'cache_ttfb_minutes'       => 5,
@@ -265,8 +269,11 @@ final class Dango_Utilities_Settings {
                 'uptime_telegram_chat'        => '',
                 // Login Log
                 'login_log_retention_days'    => 90,
+                // Activity Log
+                'activity_log_retention_days' => 180,
                 // Link Scanner
                 'link_scanner_schedule'       => 'weekly',
+                'link_scanner_internal'       => true,
                 // Email Log Pro
                 'email_log_backup_smtp_host'  => '',
                 'email_log_backup_smtp_port'  => 587,
@@ -404,10 +411,12 @@ final class Dango_Utilities_Settings {
         $out['performance']['remove_query_strings'] = ! empty( $input['performance']['remove_query_strings'] );
         $out['performance']['disable_emojis']       = ! empty( $input['performance']['disable_emojis'] );
         $out['performance']['disable_embeds']       = ! empty( $input['performance']['disable_embeds'] );
+        $out['performance']['disable_jquery_migrate']  = ! empty( $input['performance']['disable_jquery_migrate'] );
+        $out['performance']['disable_guest_dashicons'] = ! empty( $input['performance']['disable_guest_dashicons'] );
         $out['performance']['debug_log_enabled']    = ! empty( $input['performance']['debug_log_enabled'] );
 
         $sec = $input['security'] ?? array();
-        foreach ( array( 'disable_xmlrpc', 'disable_file_editor', 'hide_wp_version', 'disable_pingbacks' ) as $key ) {
+        foreach ( array( 'disable_xmlrpc', 'disable_file_editor', 'hide_wp_version', 'disable_pingbacks', 'disable_app_passwords' ) as $key ) {
             $out['security'][ $key ] = ! empty( $sec[ $key ] );
         }
 
@@ -618,9 +627,13 @@ final class Dango_Utilities_Settings {
         // Login Log
         $out['pro_settings']['login_log_retention_days'] = max( 1, absint( $pro['login_log_retention_days'] ?? 90 ) );
 
+        // Activity Log
+        $out['pro_settings']['activity_log_retention_days'] = max( 1, absint( $pro['activity_log_retention_days'] ?? 180 ) );
+
         // Link Scanner
         $out['pro_settings']['link_scanner_schedule'] = in_array( $pro['link_scanner_schedule'] ?? 'weekly', array( 'daily', 'twicedaily', 'weekly' ), true )
             ? $pro['link_scanner_schedule'] : 'weekly';
+        $out['pro_settings']['link_scanner_internal'] = ! empty( $pro['link_scanner_internal'] );
 
         // Email Log Pro
         $out['pro_settings']['email_log_backup_smtp_host']   = sanitize_text_field( $pro['email_log_backup_smtp_host'] ?? '' );

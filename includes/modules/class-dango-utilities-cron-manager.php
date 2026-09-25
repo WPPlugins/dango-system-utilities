@@ -44,7 +44,7 @@ final class Dango_Utilities_Cron_Manager {
         $clean  = wp_nonce_url( admin_url( 'admin-post.php?action=dango_utilities_clean_failed_actions' ), 'dango_utilities_clean_failed_actions' );
         echo '<h2>' . esc_html__( 'Cron Manager', 'dango-system-utilities' ) . '</h2>';
         echo '<p><a class="button" href="' . esc_url( $export ) . '">' . esc_html__( 'Export Cron CSV', 'dango-system-utilities' ) . '</a> ';
-        echo '<a class="button button-link-delete" onclick="return confirm(\'Delete failed Action Scheduler actions?\')" href="' . esc_url( $clean ) . '">' . esc_html__( 'Clean Failed Action Scheduler Tasks', 'dango-system-utilities' ) . '</a></p>';
+        echo '<a class="button button-link-delete" data-confirm="' . esc_attr__( 'Delete failed Action Scheduler actions?', 'dango-system-utilities' ) . '" href="' . esc_url( $clean ) . '">' . esc_html__( 'Clean Failed Action Scheduler Tasks', 'dango-system-utilities' ) . '</a></p>';
 
         $this->render_events_table();
 
@@ -55,7 +55,7 @@ final class Dango_Utilities_Cron_Manager {
             echo '<table class="widefat striped"><thead><tr><th>Slug</th><th>Interval</th><th>Display Label</th><th>Actions</th></tr></thead><tbody>';
             foreach ( $custom as $slug => $data ) {
                 $del_url = wp_nonce_url( add_query_arg( array( 'action' => 'dango_utilities_delete_schedule', 'schedule' => $slug ), admin_url( 'admin-post.php' ) ), 'dango_utilities_delete_schedule' );
-                echo '<tr><td><code>' . esc_html( $slug ) . '</code></td><td>' . esc_html( $data['interval'] ) . 's</td><td>' . esc_html( $data['display'] ) . '</td><td><a class="submitdelete" onclick="return confirm(\'Delete this schedule definition?\')" href="' . esc_url( $del_url ) . '">Delete</a></td></tr>';
+                echo '<tr><td><code>' . esc_html( $slug ) . '</code></td><td>' . esc_html( $data['interval'] ) . 's</td><td>' . esc_html( $data['display'] ) . '</td><td><a class="submitdelete" data-confirm="' . esc_attr__( 'Delete this schedule definition?', 'dango-system-utilities' ) . '" href="' . esc_url( $del_url ) . '">Delete</a></td></tr>';
             }
             echo '</tbody></table>';
         }
@@ -346,7 +346,7 @@ final class Dango_Utilities_Cron_Manager {
                     echo '<td>' . esc_html( $event['schedule'] ?? 'one-time' ) . '</td>';
                     echo '<td>' . esc_html( get_date_from_gmt( gmdate( 'Y-m-d H:i:s', $time ), 'Y-m-d H:i:s' ) ) . '</td>';
                     echo '<td>' . esc_html( isset( $paused[ $hook ] ) ? 'Paused' : ( $time < time() ? 'Due/Overdue' : 'Pending' ) ) . '</td>';
-                    echo '<td><a href="' . esc_url( $run ) . '">Run</a> | <a href="' . esc_url( $pause ) . '">' . esc_html( isset( $paused[ $hook ] ) ? 'Resume' : 'Pause' ) . '</a> | <a onclick="return confirm(\'Delete this cron event?\')" href="' . esc_url( $del ) . '">Delete</a></td>';
+                    echo '<td><a href="' . esc_url( $run ) . '">Run</a> | <a href="' . esc_url( $pause ) . '">' . esc_html( isset( $paused[ $hook ] ) ? 'Resume' : 'Pause' ) . '</a> | <a data-confirm="' . esc_attr__( 'Delete this cron event?', 'dango-system-utilities' ) . '" href="' . esc_url( $del ) . '">Delete</a></td>';
                     echo '</tr>';
                 }
             }
@@ -357,7 +357,7 @@ final class Dango_Utilities_Cron_Manager {
         echo '</tbody></table>';
 
         if ( $count > 0 ) {
-            echo '<div style="margin-top:10px;"><input type="submit" class="button action button-link-delete" value="' . esc_html__( 'Delete Selected Events', 'dango-system-utilities' ) . '" onclick="return confirm(\'Are you sure you want to delete all selected cron events?\')"></div>';
+            echo '<div style="margin-top:10px;"><input type="submit" class="button action button-link-delete" value="' . esc_html__( 'Delete Selected Events', 'dango-system-utilities' ) . '" data-confirm="' . esc_attr__( 'Delete all selected cron events?', 'dango-system-utilities' ) . '"></div>';
         }
         echo '</form>';
     }

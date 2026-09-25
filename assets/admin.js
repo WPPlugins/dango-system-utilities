@@ -96,8 +96,9 @@
                     $heading.toggle(visible > 0);
                 });
 
+                var noMatch = (window.dangoUtilities && dangoUtilities.i18n.noSearch) || 'Nothing on this tab matches \u201c%s\u201d.';
                 $empty
-                    .text('Nothing on this tab matches \u201c' + $(this).val().trim() + '\u201d.')
+                    .text(noMatch.replace('%s', $(this).val().trim()))
                     .toggle(shown === 0);
             });
         }
@@ -184,7 +185,252 @@
             });
         }
 
-        // 9. Auto-dismiss dismissible notices after 5 seconds
+        // 9. Help bubbles, drawn in one floating layer on <body>.
+        //
+        //    Positioned inside its "?", a bubble was clipped by the admin menu:
+        //    the "?" sits a few pixels from the sidebar, the bubble was centred
+        //    on it, and it was stacked below the menu. Here it is placed
+        //    against the viewport, kept clear of the menu and the admin bar, and
+        //    flipped below the "?" when there is no room above.
+        var $helps = $('.dango-help');
+        if ($helps.length) {
+            document.documentElement.classList.add('dango-js-help');
+
+            var tip = document.createElement('div');
+            tip.className = 'dango-help-bubble dango-help-floating';
+            tip.id = 'dango-help-floating';
+            tip.setAttribute('role', 'tooltip');
+            document.body.appendChild(tip);
+
+            var current = null;
+            var lastPointer = 'mouse';
+            var shownAt = 0;
+            document.addEventListener('pointerdown', function (e) {
+                lastPointer = e.pointerType || 'mouse';
+            }, true);
+
+            var placeTip = function (el) {
+                var gap = 10;
+                var edge = 12;
+                var r = el.getBoundingClientRect();
+                var vw = document.documentElement.clientWidth;
+                var minLeft = edge;
+                var minTop = edge;
+
+                // Keep clear of the admin menu while it is a fixed sidebar. On
+                // narrow screens it is an overlay, and hidden, so it is ignored.
+                var menu = document.getElementById('adminmenuwrap');
+                if (menu && vw > 782) {
+                    var mr = menu.getBoundingClientRect();
+                    if (mr.width > 0 && mr.right > 0) {
+                        minLeft = Math.max(minLeft, mr.right + edge);
+                    }
+                }
+                var bar = document.getElementById('wpadminbar');
+                if (bar) {
+                    minTop = Math.max(minTop, bar.getBoundingClientRect().bottom + edge);
+                }
+
+                var w = tip.offsetWidth;
+                var h = tip.offsetHeight;
+                var centre = r.left + r.width / 2;
+                var left = Math.min(Math.max(centre - w / 2, minLeft), Math.max(minLeft, vw - w - edge));
+                var top = r.top - h - gap;
+                var below = top < minTop;
+                if (below) {
+                    top = r.bottom + gap;
+                }
+
+                tip.classList.toggle('is-below', below);
+                tip.style.left = Math.round(left) + 'px';
+                tip.style.top = Math.round(top) + 'px';
+                tip.style.setProperty('--dango-arrow-x', Math.round(Math.min(Math.max(centre - left, 12), w - 12)) + 'px');
+            };
+
+            var showTip = function (el) {
+                var source = el.querySelector('.dango-help-bubble');
+                if (!source) {
+                    return;
+                }
+                if (current !== el) {
+                    shownAt = Date.now();
+                }
+                current = el;
+                tip.innerHTML = source.innerHTML;
+                tip.classList.add('is-visible');
+                el.setAttribute('aria-describedby', tip.id);
+                placeTip(el);
+            };
+
+            var hideTip = function () {
+                if (current) {
+                    current.removeAttribute('aria-describedby');
+                }
+                current = null;
+                tip.classList.remove('is-visible');
+            };
+
+            $(document)
+                .on('mouseenter focusin', '.dango-help', function () {
+                    showTip(this);
+                })
+                .on('mouseleave focusout', '.dango-help', hideTip)
+                .on('click', '.dango-help', function (e) {
+                    // Touch screens have no hover: a tap toggles the bubble.
+                    // A mouse click leaves it to hover, or a click right after
+                    // hovering would close the bubble it just opened.
+                    e.preventDefault();
+                    if ('touch' !== lastPointer) {
+                        return;
+                    }
+                    // The same tap has already focused the "?" and opened it;
+                    // only a later tap closes it.
+                    if (current === this && Date.now() - shownAt > 400) {
+                        hideTip();
+                    } else {
+                        showTip(this);
+                    }
+                })
+                .on('keydown', function (e) {
+                    if ('Escape' === e.key) {
+                        hideTip();
+                    }
+                });
+
+            window.addEventListener('scroll', function () {
+                if (current) {
+                    placeTip(current);
+                }
+            }, { passive: true, capture: true });
+            window.addEventListener('resize', hideTip);
+        }
+
+        // 10. Background jobs: "Run now" buttons.
+        //
+        //     A job that has more to do answers { more: true } and is called
+        //     again straight away, so a long scan runs as a series of short
+        //     requests with a progress bar rather than one request that hits
+        //     PHP's time limit.
+        var cfg = window.dangoUtilities || null;
+        if (cfg) {
+            $(document).on('click', '.dango-run-task', function () {
+                var $btn = $(this);
+                var $wrap = $btn.closest('.dango-task-run');
+                var task = $wrap.data('task');
+                var $status = $wrap.find('.dango-task-status');
+                var $bar = $wrap.find('.dango-task-bar');
+                var label = $btn.text();
+
+                if ($btn.hasClass('is-busy')) {
+                    return;
+                }
+
+                // Every button for this job, wherever it is on the page, shows
+                // the same state while it runs.
+                var $all = $('.dango-task-run[data-task="' + task + '"]');
+                $all.find('.dango-run-task').addClass('is-busy').attr('aria-busy', 'true');
+                $status.removeClass('is-good is-bad').text(cfg.i18n.running);
+
+                var finish = function (ok, text) {
+                    $all.find('.dango-run-task').removeClass('is-busy').removeAttr('aria-busy').text(label);
+                    $status.addClass(ok ? 'is-good' : 'is-bad').text(text);
+                    $bar.prop('hidden', true);
+                };
+
+                var step = function (n) {
+                    $.post(cfg.ajaxUrl, { action: 'dango_utilities_run_task', nonce: cfg.taskNonce, task: task, step: n })
+                        .done(function (res) {
+                            if (!res || !res.success) {
+                                finish(false, (res && res.data && res.data.message) || cfg.i18n.failed);
+                                return;
+                            }
+                            var d = res.data;
+                            if (d.more) {
+                                $status.removeClass('is-good is-bad').text(d.progress || cfg.i18n.running);
+                                if (null !== d.percent && undefined !== d.percent) {
+                                    $bar.prop('hidden', false).find('span').css('width', d.percent + '%');
+                                }
+                                step(d.step);
+                                return;
+                            }
+                            finish(true, d.summary);
+                            if (d.last_run) {
+                                var $row = $('[data-task-row="' + task + '"]');
+                                $row.find('.dango-task-last-when').text(d.last_run);
+                                $row.find('.dango-task-last-summary').text(d.summary);
+                            }
+                            $(document).trigger('dango:task-done', [task, d]);
+                        })
+                        .fail(function (xhr) {
+                            var msg = xhr && xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message;
+                            finish(false, msg || cfg.i18n.failed);
+                        });
+                };
+
+                step(0);
+            });
+        }
+
+        // 11. Search report: check which "no results" terms find something now.
+        //
+        //     The Results column records what a visitor saw when they searched.
+        //     If products were added since, that number is out of date, and the
+        //     only way to tell was to open every term one at a time.
+        var $recheck = $('#dango-search-recheck');
+        if ($recheck.length && cfg) {
+            $recheck.on('click', function () {
+                var $btn = $(this);
+                var $table = $($btn.data('table'));
+                var terms = [];
+                $table.find('tbody td.dango-term-cell').each(function () {
+                    terms.push($(this).text().trim());
+                });
+                if (!terms.length) {
+                    return;
+                }
+
+                $btn.prop('disabled', true);
+                var $status = $('#dango-search-recheck-status').text(cfg.i18n.checking);
+
+                $.post(cfg.ajaxUrl, { action: 'dango_utilities_search_recheck', nonce: cfg.searchNonce, terms: terms })
+                    .done(function (res) {
+                        $btn.prop('disabled', false);
+                        if (!res || !res.success) {
+                            $status.text((res && res.data && res.data.message) || cfg.i18n.failed);
+                            return;
+                        }
+                        var counts = res.data.counts || {};
+                        if (!$table.find('thead th.dango-recheck-head').length) {
+                            $table.find('thead tr th').eq(2).after('<th class="dango-recheck-head">' + $('<span>').text(res.data.heading).html() + '</th>');
+                        }
+                        $table.find('tbody tr').each(function () {
+                            var $tr = $(this);
+                            var term = $tr.find('td.dango-term-cell').text().trim();
+                            var n = counts.hasOwnProperty(term) ? counts[term] : null;
+                            var $cell = $tr.find('td.dango-recheck-cell');
+                            if (!$cell.length) {
+                                $cell = $('<td class="dango-recheck-cell"></td>');
+                                $tr.find('td').eq(2).after($cell);
+                            }
+                            $cell.removeClass('is-fixed is-still');
+                            if (null === n) {
+                                $cell.text('—');
+                            } else if (n > 0) {
+                                $cell.addClass('is-fixed').text(cfg.i18n.nowFinds.replace('%s', n));
+                            } else {
+                                $cell.addClass('is-still').text(cfg.i18n.stillNothing);
+                            }
+                        });
+                        $status.text(res.data.summary || '');
+                    })
+                    .fail(function () {
+                        $btn.prop('disabled', false);
+                        $status.text(cfg.i18n.failed);
+                    });
+            });
+        }
+
+        // 12. Auto-dismiss dismissible notices after 5 seconds
         setTimeout(function () {
             $('.notice.is-dismissible').fadeOut('slow', function () {
                 $(this).remove();
