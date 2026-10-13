@@ -82,8 +82,9 @@ final class Dango_Utilities_Diagnostics {
 
     private function wordpress_rows(): array {
         global $wpdb;
+        $v = self::autoload_values();
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $autoload_bytes = (int) $wpdb->get_var( $wpdb->prepare( "SELECT SUM(LENGTH(option_value)) FROM {$wpdb->options} WHERE autoload=%s", 'yes' ) );
+        $autoload_bytes = (int) $wpdb->get_var( $wpdb->prepare( "SELECT SUM(LENGTH(option_value)) FROM {$wpdb->options} WHERE autoload IN ( %s, %s, %s, %s )", $v[0], $v[1], $v[2], $v[3] ) );
         $autoload_kb    = round( $autoload_bytes / 1024, 1 );
 
         return array(
@@ -228,20 +229,37 @@ final class Dango_Utilities_Diagnostics {
         echo '</tbody></table></div>';
     }
 
+    /**
+     * The autoload values that mean "loaded on every request". WordPress 6.6
+     * added 'on', 'auto-on' and 'auto' beside the old 'yes'; counting 'yes'
+     * alone under-reports every site that has updated since.
+     */
+    private static function autoload_values(): array {
+        $values = function_exists( 'wp_autoload_values_to_autoload' )
+            ? array_values( (array) wp_autoload_values_to_autoload() )
+            : array( 'yes' );
+        // Exactly four, to match the four placeholders in the queries.
+        return array_slice( array_pad( $values, 4, $values[0] ), 0, 4 );
+    }
+
     private function render_top_autoload_options(): void {
         global $wpdb;
+        $v = self::autoload_values();
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $top_opts = (array) $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT option_name, ROUND(LENGTH(option_value)/1024, 2) AS size_kb FROM {$wpdb->options} WHERE autoload = %s ORDER BY LENGTH(option_value) DESC LIMIT 10",
-                'yes'
+                "SELECT option_name, ROUND(LENGTH(option_value)/1024, 2) AS size_kb FROM {$wpdb->options} WHERE autoload IN ( %s, %s, %s, %s ) ORDER BY LENGTH(option_value) DESC LIMIT 10",
+                $v[0],
+                $v[1],
+                $v[2],
+                $v[3]
             )
         );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
         echo '<div class="dango-card dango-wide" style="margin-top:24px;border-radius:6px;border:1px solid #dcdcde;">';
         echo '<h3 style="margin-top:0;">' . esc_html__( 'Top 10 Autoloaded Options (Loaded on Every Request)', 'dango-system-utilities' ) . '</h3>';
-        echo '<p class="description">' . esc_html__( 'Options with autoload=yes load into server memory on every single page view. Large leftover options from deactivated plugins are a common cause of high memory usage.', 'dango-system-utilities' ) . '</p>';
+        echo '<p class="description">' . esc_html__( 'Autoloaded options load into server memory on every single page view. Large leftover options from deactivated plugins are a common cause of high memory usage.', 'dango-system-utilities' ) . '</p>';
 
         if ( empty( $top_opts ) ) {
             echo '<p><em>' . esc_html__( 'No autoloaded options found.', 'dango-system-utilities' ) . '</em></p>';

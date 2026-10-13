@@ -52,6 +52,7 @@ final class Dango_Utilities_Settings {
                 'pro_whatsapp'               => false,
                 'pro_webp'                   => false,
                 'pro_cloudflare'             => false,
+                'pro_cod_advance'            => false,
             ),
 
             'performance' => array(
@@ -110,6 +111,7 @@ final class Dango_Utilities_Settings {
                 'quarantine_deleted_images' => true,
                 'scan_orphaned_media'       => false,
                 'trashed_order_alerts'      => false,
+                'order_customer_link'       => true,
                 'trashed_order_recipients'  => get_option( 'admin_email' ),
                 'trashed_order_sender_name' => 'Dango System Utilities WooCommerce Alert',
                 'trashed_order_sender_email'=> get_option( 'admin_email' ),
@@ -426,7 +428,7 @@ final class Dango_Utilities_Settings {
         $out['cron_manager']['view_capability']   = sanitize_key( $input['cron_manager']['view_capability'] ?? 'manage_options' );
 
         $woo = $input['woocommerce'] ?? array();
-        foreach ( array( 'password_strength_enabled', 'password_require_uppercase', 'password_require_lowercase', 'password_require_number', 'password_require_special', 'password_hide_hint', 'password_hide_emoticons', 'terms_checked_enabled', 'empty_cart_button', 'auto_update_cart', 'remove_added_to_cart', 'autocomplete_virtual', 'format_phone_checkout', 'phone_validation_strict', 'auto_delete_product_images', 'quarantine_deleted_images', 'scan_orphaned_media', 'trashed_order_alerts', 'shipping_enabled' ) as $key ) {
+        foreach ( array( 'password_strength_enabled', 'password_require_uppercase', 'password_require_lowercase', 'password_require_number', 'password_require_special', 'password_hide_hint', 'password_hide_emoticons', 'terms_checked_enabled', 'empty_cart_button', 'auto_update_cart', 'remove_added_to_cart', 'autocomplete_virtual', 'format_phone_checkout', 'phone_validation_strict', 'auto_delete_product_images', 'quarantine_deleted_images', 'scan_orphaned_media', 'trashed_order_alerts', 'order_customer_link', 'shipping_enabled' ) as $key ) {
             $out['woocommerce'][ $key ] = ! empty( $woo[ $key ] );
         }
         $out['woocommerce']['password_policy_preset']     = in_array( $woo['password_policy_preset'] ?? 'balanced', array( 'relaxed', 'balanced', 'strict', 'custom' ), true )
@@ -678,6 +680,25 @@ final class Dango_Utilities_Settings {
         // Cloudflare Cache Auto-Purge
         $out['pro_settings']['cloudflare_api_token'] = sanitize_text_field( $pro['cloudflare_api_token'] ?? '' );
         $out['pro_settings']['cloudflare_zone_id']   = sanitize_text_field( $pro['cloudflare_zone_id'] ?? '' );
+
+        /**
+         * Sanitize settings an installed add-on draws itself (see the
+         * dango_utilities_settings_sections action). Keys not returned here are
+         * not saved.
+         *
+         * @param array $sanitized Sanitized pro_settings so far.
+         * @param array $raw       The submitted (merged) pro_settings.
+         */
+        $out['pro_settings'] = (array) apply_filters( 'dango_utilities_sanitize_pro_settings', $out['pro_settings'], is_array( $pro ) ? $pro : array() );
+
+        // An add-on that is deactivated, or briefly unlicensed, is not there to
+        // sanitize its own keys — keep what it saved rather than wiping its
+        // configuration on the next save of any tab.
+        foreach ( ( is_array( $pro ) ? $pro : array() ) as $key => $value ) {
+            if ( ! array_key_exists( $key, $out['pro_settings'] ) && is_string( $key ) && preg_match( '/^[a-z0-9_]+$/', $key ) && is_scalar( $value ) ) {
+                $out['pro_settings'][ $key ] = is_string( $value ) ? sanitize_textarea_field( $value ) : $value;
+            }
+        }
 
         return $out;
     }

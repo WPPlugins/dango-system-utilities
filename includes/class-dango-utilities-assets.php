@@ -21,7 +21,6 @@ final class Dango_Utilities_Assets {
 
         wp_enqueue_style( 'wp-color-picker' );
         wp_enqueue_style( 'dango-utilities-admin', DANGO_UTILITIES_URL . 'assets/admin.css', array(), DANGO_UTILITIES_VERSION );
-        wp_enqueue_style( 'dango-utilities-pro-admin', DANGO_UTILITIES_URL . 'assets/pro-admin.css', array( 'dango-utilities-admin' ), DANGO_UTILITIES_VERSION );
         wp_enqueue_script( 'dango-utilities-admin', DANGO_UTILITIES_URL . 'assets/admin.js', array( 'jquery', 'wp-color-picker' ), DANGO_UTILITIES_VERSION, true );
 
         wp_localize_script(

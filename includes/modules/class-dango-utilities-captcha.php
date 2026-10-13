@@ -303,8 +303,22 @@ class Dango_Utilities_Captcha {
             )
         );
 
-        if ( is_wp_error( $response ) ) {
-            return false;
+        // The provider could not be reached (or answered with a server error).
+        // That is an outage on their side, not a failed challenge, and nothing a
+        // visitor can cause — so let the form through rather than lock every
+        // administrator out of the login screen until Cloudflare recovers. The
+        // time is kept so the settings screen can say it happened.
+        $code = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+        if ( is_wp_error( $response ) || $code >= 500 ) {
+            set_transient( 'dango_utilities_captcha_unreachable', time(), WEEK_IN_SECONDS );
+            /**
+             * Whether a form goes through when the CAPTCHA provider cannot be
+             * reached. Return false to block instead.
+             *
+             * @param bool                 $allow    Default true.
+             * @param array|WP_Error       $response The HTTP response or error.
+             */
+            return (bool) apply_filters( 'dango_utilities_captcha_fail_open', true, $response );
         }
 
         $result = json_decode( wp_remote_retrieve_body( $response ), true );
@@ -427,6 +441,19 @@ class Dango_Utilities_Captcha {
             ? esc_html( implode( ', ', $placements ) )
             : '<em>' . esc_html__( 'No forms selected', 'dango-system-utilities' ) . '</em>';
         echo '</td></tr>';
+
+        $unreachable = (int) get_transient( 'dango_utilities_captcha_unreachable' );
+        if ( $unreachable ) {
+            echo '<tr><td>' . esc_html__( 'Last outage', 'dango-system-utilities' ) . '</td><td>';
+            echo '<span style="color:#b45309;">' . esc_html(
+                sprintf(
+                    /* translators: %s: date and time */
+                    __( 'Cloudflare could not be reached on %s. Forms were let through instead of blocked. If this repeats, check that the server can make outgoing HTTPS requests.', 'dango-system-utilities' ),
+                    wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $unreachable )
+                )
+            ) . '</span>';
+            echo '</td></tr>';
+        }
 
         echo '</tbody></table>';
 

@@ -34,7 +34,19 @@ final class Dango_Utilities_WooCommerce {
         }
 
         if ( $this->settings->get( 'woocommerce', 'trashed_order_alerts', false ) ) {
+            // Two routes into the bin: wp_trash_post() on stores that keep orders
+            // as posts, and the order data store on HPOS stores, which never
+            // touches wp_posts and so never fires transition_post_status.
             add_action( 'transition_post_status', array( $this, 'trashed_order_alert' ), 10, 3 );
+            add_action( 'woocommerce_trash_order', array( $this, 'trashed_order_alert_hpos' ) );
+        }
+
+        if ( $this->settings->get( 'woocommerce', 'order_customer_link', true ) ) {
+            add_filter( 'manage_woocommerce_page_wc-orders_columns', array( $this, 'add_customer_link_column' ), 20 );
+            add_action( 'manage_woocommerce_page_wc-orders_custom_column', array( $this, 'render_customer_link_column' ), 10, 2 );
+            add_filter( 'manage_edit-shop_order_columns', array( $this, 'add_customer_link_column' ), 20 );
+            add_action( 'manage_shop_order_posts_custom_column', array( $this, 'render_customer_link_column' ), 10, 2 );
+            add_filter( 'woocommerce_order_received_verify_known_shoppers', array( $this, 'let_staff_view_order_page' ) );
         }
 
         if ( $this->settings->get( 'woocommerce', 'shipping_enabled', false ) ) {
@@ -253,7 +265,24 @@ final class Dango_Utilities_WooCommerce {
             return;
         }
 
-        $order = wc_get_order( $post->ID );
+        $this->send_trashed_order_alert( (int) $post->ID );
+    }
+
+    public function trashed_order_alert_hpos( $order_id ): void {
+        if ( function_exists( 'wc_get_order' ) ) {
+            $this->send_trashed_order_alert( absint( $order_id ) );
+        }
+    }
+
+    private function send_trashed_order_alert( int $order_id ): void {
+        // With compatibility sync on, both routes fire for one order.
+        static $sent = array();
+        if ( isset( $sent[ $order_id ] ) ) {
+            return;
+        }
+        $sent[ $order_id ] = true;
+
+        $order = wc_get_order( $order_id );
         if ( ! $order ) {
             return;
         }
@@ -271,16 +300,73 @@ final class Dango_Utilities_WooCommerce {
         }
 
         $message = sprintf(
-            "A WooCommerce order was moved to Trash.\n\nOrder ID: %d\nCustomer: %s\nEmail: %s\nTotal: %s\nDate: %s\n\nView Order: %s",
-            $post->ID,
+            "A WooCommerce order was moved to Trash.
+
+Order ID: %d
+Customer: %s
+Email: %s
+Total: %s
+Date: %s
+
+View Order: %s",
+            $order_id,
             trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
             $order->get_billing_email(),
             html_entity_decode( wp_strip_all_tags( wc_price( $order->get_total() ) ) ),
             $order->get_date_created() ? $order->get_date_created()->date_i18n( 'Y-m-d H:i:s' ) : '',
-            admin_url( 'post.php?post=' . absint( $post->ID ) . '&action=edit' )
+            $order->get_edit_order_url()
         );
 
-        wp_mail( array_map( 'trim', explode( ',', $recipients ) ), 'WooCommerce Alert: Order #' . absint( $post->ID ) . ' Moved to Trash', $message, $headers );
+        wp_mail( array_map( 'trim', explode( ',', $recipients ) ), 'WooCommerce Alert: Order #' . $order->get_order_number() . ' Moved to Trash', $message, $headers );
+    }
+
+    /**
+     * A "Customer page" column in the orders list: one click opens the order
+     * the way the customer sees it, instead of the edit screen.
+     */
+    public function add_customer_link_column( $columns ): array {
+        $columns = (array) $columns;
+        $out     = array();
+        foreach ( $columns as $key => $label ) {
+            $out[ $key ] = $label;
+            if ( 'order_status' === $key ) {
+                $out['dango_customer_page'] = __( 'Customer page', 'dango-system-utilities' );
+            }
+        }
+        if ( ! isset( $out['dango_customer_page'] ) ) {
+            $out['dango_customer_page'] = __( 'Customer page', 'dango-system-utilities' );
+        }
+        return $out;
+    }
+
+    /**
+     * @param string       $column
+     * @param int|WC_Order $order  Post ID on the legacy screen, the order on HPOS.
+     */
+    public function render_customer_link_column( $column, $order ): void {
+        if ( 'dango_customer_page' !== $column ) {
+            return;
+        }
+        $order = is_object( $order ) ? $order : wc_get_order( absint( $order ) );
+        if ( ! $order || ! is_callable( array( $order, 'get_checkout_order_received_url' ) ) ) {
+            return;
+        }
+        printf(
+            '<a href="%1$s" target="_blank" rel="noopener" title="%2$s">%3$s <span class="dashicons dashicons-external" style="font-size:14px;width:14px;height:14px;vertical-align:text-bottom;" aria-hidden="true"></span><span class="screen-reader-text">%4$s</span></a>',
+            esc_url( $order->get_checkout_order_received_url() ),
+            esc_attr__( 'Open the order as the customer sees it, in a new tab', 'dango-system-utilities' ),
+            esc_html__( 'View', 'dango-system-utilities' ),
+            esc_html__( '(opens in a new tab)', 'dango-system-utilities' )
+        );
+    }
+
+    /**
+     * WooCommerce asks anyone but the customer to log in as them before it
+     * shows the order page of a registered customer. Staff who can already
+     * see every order in the admin are let through; nobody else is affected.
+     */
+    public function let_staff_view_order_page( $verify ): bool {
+        return current_user_can( 'edit_shop_orders' ) ? false : (bool) $verify;
     }
 
     public function weight_based_shipping( array $rates, array $package ): array {

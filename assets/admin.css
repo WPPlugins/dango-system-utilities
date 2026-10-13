@@ -920,3 +920,15 @@
 .dango-compare tr.dango-compare-addon td {
     background: #fffbeb;
 }
+
+/* Add-ons tab intro box. */
+.dango-addon-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 16px 20px;
+    margin-bottom: 24px;
+}
+.dango-addon-box h2 {
+    margin-top: 0;
+}

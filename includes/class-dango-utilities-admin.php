@@ -43,7 +43,7 @@ final class Dango_Utilities_Admin {
     }
 
     /** Whether a module is installed (not necessarily enabled). */
-    private function has_module( string $module_key ): bool {
+    public function has_module( string $module_key ): bool {
         return in_array( $module_key, $this->available_modules, true );
     }
 
@@ -58,7 +58,7 @@ final class Dango_Utilities_Admin {
      * all has been rendered and the caller skips its rows. A caller that gets
      * true MUST close the card with end_section().
      */
-    private function addon_section( string $module_key, string $label, string $description = '', bool $recommended = false ): bool {
+    public function addon_section( string $module_key, string $label, string $description = '', bool $recommended = false ): bool {
         if ( ! $this->has_module( $module_key ) ) {
             return false;
         }
@@ -75,7 +75,7 @@ final class Dango_Utilities_Admin {
     }
 
     /** Close the card opened by open_section() / addon_section(). */
-    private function end_section(): void {
+    public function end_section(): void {
         echo '</div>';
     }
 
@@ -86,7 +86,7 @@ final class Dango_Utilities_Admin {
      * login hardening from SVG uploads was the order they happened to be
      * written in. Grouping them gives the page a shape you can scan.
      */
-    private function group_heading( string $title, string $description = '' ): void {
+    public function group_heading( string $title, string $description = '' ): void {
         echo '<div class="dango-group-heading">';
         echo '<h2>' . esc_html( $title ) . '</h2>';
         if ( '' !== $description ) {
@@ -102,7 +102,7 @@ final class Dango_Utilities_Admin {
      *
      * @param string $level 'info', 'warn' or 'danger'.
      */
-    private function callout( string $text, string $level = 'warn' ): void {
+    public function callout( string $text, string $level = 'warn' ): void {
         $levels = array(
             'info'   => '&#8505;',
             'warn'   => '&#9888;',
@@ -1866,6 +1866,16 @@ final class Dango_Utilities_Admin {
     private function render_tab_woocommerce( array $s ): void {
         $this->settings_woocommerce( $s );
 
+        /**
+         * Let an installed add-on draw its own settings cards on this tab, with
+         * this screen's row helpers. Nothing is drawn when nothing is hooked.
+         *
+         * @param string                $tab   Tab key.
+         * @param array                 $s     All settings.
+         * @param Dango_Utilities_Admin $admin This screen.
+         */
+        do_action( 'dango_utilities_settings_sections', 'woocommerce', $s, $this );
+
         $p = $s['pro_settings'];
 
         if ( ! $this->has_any_module( array( 'pro_dashboard_widgets', 'pro_abandoned_cart' ) ) ) {
@@ -2301,7 +2311,7 @@ final class Dango_Utilities_Admin {
         }
 
         if ( $this->addon_section( 'pro_email_log_pro', __( 'Email Log & SMTP Fallback', 'dango-system-utilities' ), __( 'Keeps a searchable record of every email the site sends, and retries through a backup SMTP server when the primary one fails.', 'dango-system-utilities' ) ) ) {
-            $this->callout( __( 'The log stores message bodies, so it will contain password reset links, order details and anything else the site emails. Keep retention short and remember it is inside your database backups.', 'dango-system-utilities' ), 'warn' );
+            $this->callout( __( 'The log keeps each email’s recipient, subject and any error, not the message itself. Subjects still carry names and order numbers, so keep retention short and remember the log is inside your database backups.', 'dango-system-utilities' ), 'warn' );
             echo '<table class="form-table"><tbody>';
             $this->input_row( 'dango_utilities_settings[pro_settings][email_log_backup_smtp_host]', __( 'Backup SMTP host', 'dango-system-utilities' ), $p['email_log_backup_smtp_host'] ?? '', 'text', false, __( 'Only used when the normal send fails. Leave blank to disable the fallback.', 'dango-system-utilities' ), __( 'A second mail route, tried after the first one errors.', 'dango-system-utilities' ), __( 'Password resets and order emails still arrive when your main mail provider has an outage.', 'dango-system-utilities' ), __( 'Mail sent through a different provider than your domain expects can land in spam if SPF and DKIM do not cover it.', 'dango-system-utilities' ) );
             $this->input_row( 'dango_utilities_settings[pro_settings][email_log_backup_smtp_port]', __( 'Backup SMTP port', 'dango-system-utilities' ), $p['email_log_backup_smtp_port'] ?? 587, 'number', false, __( 'Usually 587 for STARTTLS, or 465 for implicit TLS.', 'dango-system-utilities' ) );
@@ -2313,8 +2323,8 @@ final class Dango_Utilities_Admin {
                 $p['email_log_pro_retention_days'] ?? 30,
                 'number',
                 false,
-                __( 'Older entries are deleted by the weekly maintenance task.', 'dango-system-utilities' ),
-                __( 'How long message bodies stay in the database.', 'dango-system-utilities' ),
+                __( 'Older entries are deleted once a day.', 'dango-system-utilities' ),
+                __( 'How long log entries stay in the database.', 'dango-system-utilities' ),
                 __( 'Long enough to debug "the customer says they never got it"; short enough to stay small.', 'dango-system-utilities' ),
                 __( 'A long retention keeps personal data around longer than most privacy policies promise, and grows the table.', 'dango-system-utilities' ),
                 '',
@@ -2805,6 +2815,10 @@ final class Dango_Utilities_Admin {
                 break;
 
             case 'integrations':
+                if ( isset( $this->modules['pro_email_log_pro'] ) && method_exists( $this->modules['pro_email_log_pro'], 'render_admin' ) ) {
+                    echo '<hr style="margin: 28px 0;">';
+                    $this->modules['pro_email_log_pro']->render_admin();
+                }
                 if ( isset( $this->modules['pro_discord'] ) && method_exists( $this->modules['pro_discord'], 'render_admin' ) ) {
                     echo '<hr style="margin: 28px 0;">';
                     echo '<h3>' . esc_html__( 'Discord Webhooks', 'dango-system-utilities' ) . '</h3>';
@@ -3290,6 +3304,23 @@ final class Dango_Utilities_Admin {
         $this->input_row( 'dango_utilities_settings[woocommerce][password_hint]', __( 'Password hint', 'dango-system-utilities' ), $w['password_hint'] );
         echo '</tbody></table></div>';
 
+        echo '<div class="dango-setting-subgroup">';
+        echo '<h4>' . esc_html__( 'Orders list', 'dango-system-utilities' ) . '</h4>';
+        echo '<table class="form-table"><tbody>';
+        $this->checkbox_row(
+            'dango_utilities_settings[woocommerce][order_customer_link]',
+            __( 'Customer page link on each order', 'dango-system-utilities' ),
+            (bool) ( $w['order_customer_link'] ?? true ),
+            false,
+            __( 'Adds a "Customer page" column to WooCommerce → Orders. Its link opens the order as the customer sees it, in a new tab, instead of the edit screen.', 'dango-system-utilities' ),
+            __( 'A quick way to check what the customer sees, or to copy the link for them.', 'dango-system-utilities' ),
+            __( 'No need to open the order and hunt for the link; works with both order storage modes.', 'dango-system-utilities' ),
+            __( 'One more column in the orders list. Staff who can manage orders can open any customer order page with it.', 'dango-system-utilities' ),
+            __( 'Off (WooCommerce has no such link)', 'dango-system-utilities' ),
+            __( 'Enabled', 'dango-system-utilities' )
+        );
+        echo '</tbody></table></div>';
+
         // Sub-section 3: Trashed Order Alerts
         echo '<div class="dango-setting-subgroup">';
         echo '<h4>🗑️ ' . esc_html__( 'Trashed Order Email Alerts', 'dango-system-utilities' ) . '</h4>';
@@ -3603,7 +3634,7 @@ final class Dango_Utilities_Admin {
         return esc_html( $label ) . $this->help_tip( $help, $pros, $cons, $default, $recommended );
     }
 
-    private function checkbox_row( string $name, string $label, bool $checked, bool $requires_addon = false, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
+    public function checkbox_row( string $name, string $label, bool $checked, bool $requires_addon = false, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
         if ( $requires_addon ) {
             return;
         }
@@ -3613,7 +3644,7 @@ final class Dango_Utilities_Admin {
         echo '<tr><th scope="row">' . $this->label_with_help( $label, $help, $pros, $cons, $default, $recommended ) . '</th><td><label><input type="checkbox" name="' . esc_attr( $name ) . '" value="1" ' . checked( $checked, true, false ) . '> ' . esc_html__( 'Enabled', 'dango-system-utilities' ) . '</label>' . $this->description_html( $description ) . '</td></tr>';
     }
 
-    private function input_row( string $name, string $label, $value, string $type = 'text', bool $requires_addon = false, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
+    public function input_row( string $name, string $label, $value, string $type = 'text', bool $requires_addon = false, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
         if ( $requires_addon ) {
             return;
         }
@@ -3621,7 +3652,7 @@ final class Dango_Utilities_Admin {
         echo '<tr><th scope="row">' . $this->label_with_help( $label, $help, $pros, $cons, $default, $recommended ) . '</th><td><input class="regular-text" type="' . esc_attr( $type ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) $value ) . '">' . $this->description_html( $description ) . '</td></tr>';
     }
 
-    private function textarea_row( string $name, string $label, string $value, bool $requires_addon = false, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
+    public function textarea_row( string $name, string $label, string $value, bool $requires_addon = false, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
         if ( $requires_addon ) {
             return;
         }
@@ -3653,7 +3684,7 @@ final class Dango_Utilities_Admin {
      * @param string                $current_csv Stored comma-separated value.
      * @param array<string, string> $choices     key => human label.
      */
-    private function multicheck_row( string $name, string $label, string $current_csv, array $choices, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
+    public function multicheck_row( string $name, string $label, string $current_csv, array $choices, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
         // Registering the parent name means "nothing ticked" is saved as an
         // empty list instead of silently keeping the previous value — the same
         // trick the plain checkbox rows use.
@@ -3722,7 +3753,7 @@ final class Dango_Utilities_Admin {
         return $choices;
     }
 
-    private function select_row( string $name, string $label, string $value, array $options, bool $requires_addon = false, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
+    public function select_row( string $name, string $label, string $value, array $options, bool $requires_addon = false, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
         if ( $requires_addon ) {
             return;
         }
@@ -3759,7 +3790,7 @@ final class Dango_Utilities_Admin {
      * add-on reference to a settings screen.
      */
     private function render_upgrade_tab(): void {
-        echo '<div class="dango-license-box">';
+        echo '<div class="dango-addon-box">';
         echo '<h2>' . esc_html__( 'Dango System Utilities Pro (separate add-on)', 'dango-system-utilities' ) . '</h2>';
         echo '<p>' . esc_html__( 'Pro is a separate, commercially licensed plugin from DANGO. It is not required, is not bundled here, and this plugin is fully functional without it. Installing it adds modules of its own and extends a few of the ones you already have; removing it leaves everything here working exactly as before.', 'dango-system-utilities' ) . '</p>';
         echo '</div>';
@@ -3871,6 +3902,8 @@ final class Dango_Utilities_Admin {
                 array( __( 'Auto-updating cart, empty cart button, terms pre-checked', 'dango-system-utilities' ), true ),
                 array( __( 'Auto-complete virtual and downloadable orders', 'dango-system-utilities' ), true ),
                 array( __( 'Weight-based shipping bands', 'dango-system-utilities' ), true ),
+                array( __( 'Trashed order email alerts', 'dango-system-utilities' ), true ),
+                array( __( 'Customer page link on each order in the orders list', 'dango-system-utilities' ), true ),
                 array( __( 'Order analytics: revenue, pipeline, rejection rate, AOV, top products', 'dango-system-utilities' ), true ),
                 array( __( 'Channel performance: orders received vs delivered per traffic source, with completion rate and realized revenue', 'dango-system-utilities' ), true ),
                 array( __( 'Plain-English traffic source names, with the value WooCommerce recorded shown alongside', 'dango-system-utilities' ), true ),
@@ -3880,6 +3913,8 @@ final class Dango_Utilities_Admin {
                 array( __( 'Channel by device: which traffic sources convert on phones, tablets and computers', 'dango-system-utilities' ), false ),
                 array( __( 'Month-to-date pacing against the past three months', 'dango-system-utilities' ), false ),
                 array( __( 'Top customer cities, gateway performance, peak-hour heatmap, CSV export', 'dango-system-utilities' ), false ),
+                array( __( 'Tax-year sales summary: sales, refunds, discounts, delivery charges, tax and payment methods for a financial year, with CSV', 'dango-system-utilities' ), false ),
+                array( __( 'Advance payment on cash-on-delivery orders: the customer pays part online before dispatch, for every order or only riskier ones', 'dango-system-utilities' ), false ),
                 array( __( 'Abandoned cart recovery emails', 'dango-system-utilities' ), false ),
                 array( __( 'Order origin and quick stats dashboard widgets', 'dango-system-utilities' ), false ),
             ),

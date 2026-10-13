@@ -26,11 +26,6 @@ final class Dango_Utilities_DB {
         return $wpdb->prefix . 'dango_pro_login_log';
     }
 
-    public static function link_issues_table(): string {
-        global $wpdb;
-        return $wpdb->prefix . 'dango_pro_link_issues';
-    }
-
     public static function email_log_table(): string {
         global $wpdb;
         return $wpdb->prefix . 'dango_pro_email_log';
@@ -139,20 +134,6 @@ final class Dango_Utilities_DB {
                 PRIMARY KEY (id),
                 KEY occurred_at (occurred_at),
                 KEY event (event)
-            ) {$charset};"
-        );
-
-        // Broken links
-        dbDelta(
-            "CREATE TABLE " . self::link_issues_table() . " (
-                id bigint unsigned NOT NULL AUTO_INCREMENT,
-                source_url varchar(500) NOT NULL DEFAULT '',
-                target_url varchar(500) NOT NULL DEFAULT '',
-                http_code smallint NOT NULL DEFAULT 0,
-                last_checked datetime NOT NULL,
-                is_resolved tinyint NOT NULL DEFAULT 0,
-                PRIMARY KEY (id),
-                KEY is_resolved (is_resolved)
             ) {$charset};"
         );
 
@@ -416,10 +397,6 @@ final class Dango_Utilities_DB {
                 $wpdb->prepare( "DELETE FROM {$table} WHERE {$column} < DATE_SUB( UTC_TIMESTAMP(), INTERVAL %d DAY )", $days )
             );
         }
-
-        $deleted['link_issues'] = (int) $wpdb->query(
-            $wpdb->prepare( 'DELETE FROM ' . self::link_issues_table() . ' WHERE is_resolved = 1 AND last_checked < DATE_SUB( UTC_TIMESTAMP(), INTERVAL %d DAY )', $days )
-        );
 
         $deleted['abandoned_carts'] = (int) $wpdb->query(
             $wpdb->prepare( 'DELETE FROM ' . self::abandoned_carts_table() . " WHERE status IN ( 'recovered', 'expired' ) AND updated_at < DATE_SUB( UTC_TIMESTAMP(), INTERVAL %d DAY )", $days )

@@ -4,7 +4,7 @@ Tags: admin, cron, woocommerce, search analytics, diagnostics
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.6.0
+Stable tag: 2.7.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -20,7 +20,7 @@ Included modules:
 
 * **Diagnostics** — environment benchmarking against WordPress and WooCommerce recommendations, a top-10 autoloaded options analyzer, a database table and storage inspector, a one-click cache flush and an email delivery test.
 * **Cron Manager** — inspect, run, pause and delete scheduled events, and register custom schedules.
-* **WooCommerce Utilities** — password policy rules and presets, international phone sanitization and E.164 validation, auto-updating cart quantities, a one-click empty cart button, auto-completion of virtual and downloadable orders, and weight-based shipping bands.
+* **WooCommerce Utilities** — password policy rules and presets, international phone sanitization and E.164 validation, auto-updating cart quantities, a one-click empty cart button, auto-completion of virtual and downloadable orders, weight-based shipping bands, email alerts when an order is moved to Trash, and a link on each order in the orders list that opens the order as the customer sees it.
 * **Order Analytics** — revenue, pipeline, rejection rate, average order value, order status distribution, top products, and channel and city performance showing orders received versus delivered per traffic source and per destination city. Computed with single-query SQL aggregation on both High-Performance Order Storage and legacy order tables.
 * **Search Analytics** — admin-only recording of visitor search terms, top searches, zero-result keywords, CSV export, and a one-click import from Search Meter. The report says plainly what is and is not counted, and a "Check again now" button re-runs every zero-result term against your site as it is today.
 * **CAPTCHA** — Cloudflare Turnstile on the login, registration, lost-password and comment forms, with a light/dark/auto widget theme.
@@ -60,7 +60,7 @@ The only outbound connection it can make is to Cloudflare Turnstile, and only af
 
 DANGO also sells Dango System Utilities Pro, a separate plugin distributed from solutions.dango.pk. It is not required, is not bundled here, and no part of this plugin is disabled, limited, or reserved for it. Installing it adds further modules of its own; removing it leaves everything in this plugin working exactly as before.
 
-It also extends some of the modules above. Order Analytics, for example, gains cross-dimensional reports the free plugin does not attempt: which traffic sources convert in which cities, and which convert on phones as against computers. It also adds scheduled jobs of its own — a broken link scanner that checks links to other sites and to your own pages, file integrity checks, cache warm-up, database cleanup, uptime checks and emailed reports — which appear in the Background Jobs panel and can be run on demand from there, and an admin activity log recording who changed plugins, themes, users, content and settings. The CAPTCHA module gains Google reCAPTCHA v3 as an alternative provider, WooCommerce account and checkout placements, and an IP allowlist. None of that code ships in this plugin, and the Cloudflare Turnstile protection included here is complete without it. If you install the add-on and later remove it, the CAPTCHA module falls back to Turnstile and keeps working.
+It also extends some of the modules above. Order Analytics, for example, gains cross-dimensional reports the free plugin does not attempt: which traffic sources convert in which cities, and which convert on phones as against computers — plus a tax-year sales summary. For cash-on-delivery stores it adds advance payment: the customer pays part of the order online before dispatch. It also adds scheduled jobs of its own — a broken link scanner that checks links to other sites and to your own pages, file integrity checks, cache warm-up, database cleanup, uptime checks and emailed reports — which appear in the Background Jobs panel and can be run on demand from there, and an admin activity log recording who changed plugins, themes, users, content and settings. The CAPTCHA module gains Google reCAPTCHA v3 as an alternative provider, WooCommerce account and checkout placements, and an IP allowlist. None of that code ships in this plugin, and the Cloudflare Turnstile protection included here is complete without it. If you install the add-on and later remove it, the CAPTCHA module falls back to Turnstile and keeps working.
 
 == Installation ==
 
@@ -91,6 +91,13 @@ Yes. Dango System Utilities Pro is a separate plugin available from DANGO. You i
 1. Dango System Utilities settings page.
 
 == Changelog ==
+
+= 2.7.0 =
+* New: a "Customer page" link on each order in WooCommerce → Orders, opening the order as the customer sees it.
+* Fixed: trashed order alerts were not sent on stores using High-Performance Order Storage.
+* Fixed: Diagnostics under-counted autoloaded options on WordPress 6.6 and later.
+* Changed: if Cloudflare Turnstile cannot be reached, forms go through instead of locking everyone out, and the CAPTCHA status shows when it happened.
+* Removed an unused stylesheet.
 
 = 2.6.0 =
 * New: Background Jobs, on the Tools tab and summarised on the Overview. Every scheduled job is listed with what it did last time, when it runs next, and a "Run now" button — so nothing has to wait for WP-Cron, and it is clear whether a job actually ran. A long job runs in short passes with a progress bar instead of hitting PHP's time limit.
