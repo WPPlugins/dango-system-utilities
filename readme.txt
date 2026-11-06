@@ -1,40 +1,54 @@
-=== Dango System Utilities ===
+=== DANGO System Utilities ===
 Contributors: usmanghazanfar
-Tags: admin, cron, woocommerce, search analytics, diagnostics
+Tags: woocommerce, order analytics, search analytics, security, performance
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.7.0
+Stable tag: 2.8.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Admin utility toolkit: diagnostics, cron manager, WooCommerce tools, search analytics, CAPTCHA, and plugin-only data purging.
+See which traffic really delivers orders, what shoppers search for, and harden and speed up WordPress, all from one lightweight plugin.
 
 == Description ==
 
-Dango System Utilities is an admin-focused utility toolkit by DANGO. All modules are off by default on first install — enable only the features you need from the central settings page.
+Most sites collect a stack of single-purpose plugins: one for search stats, one for cron, one to switch off XML-RPC, one for a CAPTCHA, one more for store reports. **DANGO System Utilities** puts the useful parts into one tidy settings screen. Every module starts switched off, so you load only what you use.
 
-Every module listed below is complete and fully functional. Nothing here is time-limited, usage-limited, or unlocked by a key, and this plugin contains no licensing code of any kind.
+**Free, complete and private.** Nothing here is time-limited, capped or unlocked by a key. The plugin sets no cookies, adds nothing to your pages unless you ask it to, and sends nothing anywhere (the one exception is the optional Cloudflare Turnstile CAPTCHA, with your own keys).
 
-Included modules:
+= For WooCommerce stores =
 
-* **Diagnostics** — environment benchmarking against WordPress and WooCommerce recommendations, a top-10 autoloaded options analyzer, a database table and storage inspector, a one-click cache flush and an email delivery test.
-* **Cron Manager** — inspect, run, pause and delete scheduled events, and register custom schedules.
-* **WooCommerce Utilities** — password policy rules and presets, international phone sanitization and E.164 validation, auto-updating cart quantities, a one-click empty cart button, auto-completion of virtual and downloadable orders, weight-based shipping bands, email alerts when an order is moved to Trash, and a link on each order in the orders list that opens the order as the customer sees it.
-* **Order Analytics** — revenue, pipeline, rejection rate, average order value, order status distribution, top products, and channel and city performance showing orders received versus delivered per traffic source and per destination city. Computed with single-query SQL aggregation on both High-Performance Order Storage and legacy order tables.
-* **Search Analytics** — admin-only recording of visitor search terms, top searches, zero-result keywords, CSV export, and a one-click import from Search Meter. The report says plainly what is and is not counted, and a "Check again now" button re-runs every zero-result term against your site as it is today.
-* **CAPTCHA** — Cloudflare Turnstile on the login, registration, lost-password and comment forms, with a light/dark/auto widget theme.
-* **Performance** — Heartbeat API throttling, post revision capping, removal of asset query strings, switches to disable core emoji and oEmbed scripts, and switches to drop jQuery Migrate on the front end and the Dashicons font for logged-out visitors.
-* **Security** — switches to disable XML-RPC, the theme and plugin file editor, WordPress version fingerprints, pingbacks and trackbacks (which also stops the outbound request WordPress makes to every URL you link to), and application passwords — the API login route that bypasses the login form and anything protecting it.
-* **Plugin-only Data Purging** — manual purge buttons and an optional weekly maintenance task.
-* **Background Jobs** — one panel listing every scheduled job, what it did last time, when it runs next, and a button to run it now instead of waiting.
-* **Extra Lightweight Tools** — admin notice manager, failed login alerts, maintenance mode, security headers, an email attempt log, and a plugin/theme inventory CSV export.
+* **Order analytics that answer real questions.** Revenue, orders in progress, rejection rate, average order value, order statuses and top products for any period.
+* **Channel performance.** Orders received against orders actually delivered for every traffic source: Google, Facebook, Instagram, WhatsApp, TikTok and the rest. Paid ads are kept apart from free traffic from the same place, and names read the way you would say them, with WooCommerce's own value shown underneath.
+* **City performance.** Which delivery cities complete their orders and which ones send parcels back.
+* **Weight-based shipping.** Price delivery by cart weight in bands you set, for the delivery options you tick.
+* **Checkout tidy-ups.** Password rules with presets, international phone number checks, a cart that updates itself, an empty-cart button, terms ticked by default, and auto-completion of virtual and downloadable orders.
+* **Safety nets.** An email when an order is moved to the bin, and a "Customer page" link on every order.
 
-Every setting carries a help bubble giving what it does, the WordPress default, what is recommended, and what you give up by enabling it. The Overview tab lists the recommended settings not currently in place and can apply them in one click; nothing is changed until you press the button, and every change is named first.
+Works with High-Performance Order Storage and the older order tables.
 
-Search Analytics is admin-only. This plugin does not include public recent-search widgets, public popular-search widgets, Gutenberg public search blocks, or frontend template tags.
+= Know what your visitors want =
 
-Data purging is plugin-only. Manual purge buttons run on demand, and an optional weekly automatic maintenance task prunes only this plugin's own aged data past its retention window. Weekly maintenance is enabled by default and can be turned off. The plugin never deletes unrelated WordPress, WooCommerce, or third-party plugin data.
+* **Search analytics.** Top searches today and over any period, searches that found nothing (missing products you could be selling), and CSV export. Admin-only: no public widgets.
+* **"Check again now"** re-runs every zero-result search against your site as it is today, so you can see which gaps you have already filled.
+* One-click import from Search Meter.
+
+= Security and speed, without the guesswork =
+
+* **Security switches.** Turn off XML-RPC, the file editor, version fingerprints, pingbacks and application passwords.
+* **Cloudflare Turnstile CAPTCHA** on login, registration, lost password and comments.
+* **Performance switches.** Throttle Heartbeat, cap post revisions, remove asset query strings, and switch off emoji, oEmbed, jQuery Migrate and Dashicons for visitors.
+* **A recommended-settings checklist** on the Overview tab lists what is not in place yet and applies it in one click. Nothing changes until you press the button.
+* **Help on every setting:** what it does, the WordPress default, what we recommend and what you give up.
+
+= Tools for whoever looks after the site =
+
+* **Diagnostics.** Your server, PHP, database and WooCommerce settings checked against recommended values, the biggest autoloaded options, and database table sizes.
+* **Cron manager.** See, run, pause and delete scheduled events.
+* **Background jobs.** Every scheduled job with its last result, its next run and a "Run now" button.
+* **Housekeeping.** Plugin-only data purging, settings backup and one-click clone to another site, maintenance mode, security headers, an email attempt log, failed-login alerts and a plugin and theme inventory export.
+
+The plugin only ever cleans up its own data. It never deletes WordPress, WooCommerce or other plugins' data.
 
 = External services =
 
@@ -56,41 +70,91 @@ The only outbound connection it can make is to Cloudflare Turnstile, and only af
 * Cloudflare Website Terms of Use: https://www.cloudflare.com/website-terms/
 * Cloudflare Privacy Policy: https://www.cloudflare.com/privacypolicy/
 
-= A separate paid add-on exists =
+= Free and Pro compared =
 
-DANGO also sells Dango System Utilities Pro, a separate plugin distributed from solutions.dango.pk. It is not required, is not bundled here, and no part of this plugin is disabled, limited, or reserved for it. Installing it adds further modules of its own; removing it leaves everything in this plugin working exactly as before.
+The free plugin is complete on its own: nothing in it is locked, time-limited or capped. **DANGO System Utilities Pro** is a separate plugin that runs alongside it and adds more. Screenshot 7 shows the two side by side.
 
-It also extends some of the modules above. Order Analytics, for example, gains cross-dimensional reports the free plugin does not attempt: which traffic sources convert in which cities, and which convert on phones as against computers — plus a tax-year sales summary. For cash-on-delivery stores it adds advance payment: the customer pays part of the order online before dispatch. It also adds scheduled jobs of its own — a broken link scanner that checks links to other sites and to your own pages, file integrity checks, cache warm-up, database cleanup, uptime checks and emailed reports — which appear in the Background Jobs panel and can be run on demand from there, and an admin activity log recording who changed plugins, themes, users, content and settings. The CAPTCHA module gains Google reCAPTCHA v3 as an alternative provider, WooCommerce account and checkout placements, and an IP allowlist. None of that code ships in this plugin, and the Cloudflare Turnstile protection included here is complete without it. If you install the add-on and later remove it, the CAPTCHA module falls back to Turnstile and keeps working.
+**WooCommerce**
+
+* **Free:** order analytics, channel and city performance, weight-based shipping, password rules, phone number checks, a self-updating cart and trashed-order alerts.
+* **Pro adds:** traffic source by city and by device, month-to-date pacing, gateway performance, a peak-hour heatmap and CSV export, a tax-year sales summary, advance payment on cash-on-delivery orders, a phone-verification call queue for your team, and abandoned-cart emails.
+
+**Security**
+
+* **Free:** Cloudflare Turnstile CAPTCHA on login, registration, lost password and comments, plus switches for XML-RPC, the file editor, version details, pingbacks and application passwords.
+* **Pro adds:** Google reCAPTCHA v3, CAPTCHA on WooCommerce forms, login attempt limits, two-factor login, file integrity monitoring, a REST API firewall, and login and admin activity logs.
+
+**Performance**
+
+* **Free:** Heartbeat throttling, post revision limits, and removing query strings, emoji, oEmbed, jQuery Migrate and Dashicons for visitors.
+* **Pro adds:** scheduled cache warm-up and a slow query log.
+
+**Search, content and tools**
+
+* **Free:** search analytics, Search Meter import, diagnostics, a cron manager, background jobs, recommended settings, settings backup and clone, maintenance mode and an email attempt log.
+* **Pro adds:** a broken link scanner, redirects, a post cloner, WebP conversion, uptime monitoring, a health dashboard, email reports and scheduled cleanup.
+
+**Integrations**
+
+* **Free:** none needed. Nothing here talks to an outside service unless you switch on the CAPTCHA.
+* **Pro adds:** Telegram, Discord, Zapier, WhatsApp chat on orders and products, and Cloudflare cache purge.
+
+Details: https://solutions.dango.pk/software/dango-utilities
 
 == Installation ==
 
-1. Upload the plugin files to the `/wp-content/plugins/dango-system-utilities` directory, or install the plugin through the WordPress plugins screen directly.
-2. Activate the plugin through the 'Plugins' screen in WordPress.
-3. Go to the Dango System Utilities settings page and enable the modules you want to use.
+1. In WordPress, go to Plugins → Add New, search for "DANGO System Utilities" and click Install, then Activate.
+2. Open **DANGO System Utilities** in the admin menu.
+3. Start on the Overview tab: it lists the recommended settings for your site. Then switch on the modules you want on the other tabs.
 
 == Frequently Asked Questions ==
 
-= Do I need to configure anything after activation? =
+= Will it slow my site down? =
 
-No. All modules are disabled by default. Visit the Dango System Utilities settings page to turn on the modules you want.
+No. Every module is off until you switch it on, and modules that are off load no code. The reports run as single database queries and are cached, and nothing runs on your visitors' pages unless a module needs it, such as the CAPTCHA on a login form.
 
-= Does this plugin phone home? =
+= Do I need WooCommerce? =
 
-No. This plugin has no licensing code and never contacts DANGO. The only external connection it can make is to Cloudflare Turnstile, and only if you enable the CAPTCHA module and enter your own keys. See the External services section above.
+No. The store features appear only when WooCommerce is active; search analytics, security, performance, diagnostics and the tools work on any WordPress site.
 
-= Is any feature locked or limited? =
+= Does it work with High-Performance Order Storage (HPOS)? =
 
-No. Every module in this plugin is complete and fully functional. There is no key to enter, no trial period, and no usage cap.
+Yes, with both HPOS and the older order tables.
 
-= Is a paid add-on available? =
+= Where do the channel and city numbers come from? =
 
-Yes. Dango System Utilities Pro is a separate plugin available from DANGO. You install it alongside this one — it never replaces or overwrites this plugin, and this plugin does not depend on it in any way.
+From data WooCommerce already records with each order (Order Attribution and the delivery address). The plugin sets no cookies and stores no visitor data of its own for these reports.
+
+= Does it contact any outside server? =
+
+No, unless you switch on the Cloudflare Turnstile CAPTCHA and enter your own keys. See External services above. The plugin has no licence check and never contacts DANGO.
+
+= Can I use it alongside my security or caching plugin? =
+
+Yes. Switch on only the parts you need. If another plugin already does the same job (for example disabling XML-RPC), leave that switch off here.
+
+= Is anything locked or limited? =
+
+No. There is no key, no trial and no usage cap. A separate Pro plugin exists for extra features (see "Free and Pro compared" above), but this plugin never needs it.
+
+= What happens to my data if I delete the plugin? =
+
+The plugin keeps your settings unless you tick the option to delete them on uninstall (Tools tab). It only ever removes its own data.
 
 == Screenshots ==
 
-1. Dango System Utilities settings page.
+1. Channel performance: orders received against delivered for every traffic source, with paid ads kept apart, and the same for each delivery city.
+2. Search analytics: top searches, searches that found nothing, and one-click CSV export.
+3. Overview: the recommended settings not yet in place on your site, each with a plain explanation.
+4. Security switches, each with help on what it does and what you give up.
+5. Diagnostics: your server, PHP, database and WooCommerce settings against recommended values.
+6. Background jobs: what each scheduled job did last, when it runs next, and Run now.
+7. Free and Pro side by side.
 
 == Changelog ==
+
+= 2.8.0 =
+* Maintenance release: settings and Add-ons tab text updated.
 
 = 2.7.0 =
 * New: a "Customer page" link on each order in WooCommerce → Orders, opening the order as the customer sees it.
@@ -171,7 +235,7 @@ Yes. Dango System Utilities Pro is a separate plugin available from DANGO. You i
 * The Add-ons tab and readme now name the extra CAPTCHA providers and placements the separate paid add-on offers. This is descriptive text only — no setting, field, or provider option for them exists in this plugin.
 
 = 2.5.0 =
-* Renamed the plugin to Dango System Utilities. The folder, slug, text domain, and all your existing settings are unchanged.
+* Renamed the plugin to DANGO System Utilities. The folder, slug, text domain, and all your existing settings are unchanged.
 * CAPTCHA: this plugin now ships Cloudflare Turnstile only, as a complete and fully functional integration. The alternative provider, score threshold, WooCommerce placements, and IP allowlist that were previously present but reserved have been removed from this plugin entirely and now live in the separate paid add-on. Nothing in this plugin is limited by, or aware of, whether that add-on is installed.
 * Settings screens no longer render read-only placeholder controls for modules that are not installed. A section appears only when the module that owns it is present, and everything on screen can be switched on and used.
 * All CSS and JavaScript is now registered through the WordPress enqueue system instead of being printed inline.
@@ -275,4 +339,4 @@ Fixes inflated search counts caused by AJAX live-search logging one search per k
 Tested against WordPress 7.1.
 
 = 2.5.0 =
-Renamed to Dango System Utilities. The CAPTCHA module now ships Cloudflare Turnstile only; the optional extras it previously reserved have moved out of this plugin entirely. Your settings, folder, and slug are unchanged.
+Renamed to DANGO System Utilities. The CAPTCHA module now ships Cloudflare Turnstile only; the optional extras it previously reserved have moved out of this plugin entirely. Your settings, folder, and slug are unchanged.

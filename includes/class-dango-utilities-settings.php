@@ -15,44 +15,7 @@ final class Dango_Utilities_Settings {
                 'search_analytics' => false,
                 'data_purging'     => false,
                 'captcha'          => false,
-                // Pro modules (only active when license is valid)
-                'pro_health_dashboard'  => false,
-                'pro_order_analytics'   => false,
-                'pro_cache_warmup'      => false,
-                'pro_report'            => false,
-                'pro_file_integrity'    => false,
-                'pro_harden'            => false,
-                'pro_firewall'          => false,
-                'pro_ga4'               => false,
-                'pro_stripe'            => false,
-                'pro_zapier'            => false,
-                'pro_export'            => false,
-                'pro_cleanup'           => false,
-                'pro_uptime'            => false,
-                'pro_login_log'         => false,
-                'pro_rollback'          => false,
-                'pro_link_scanner'      => false,
-                'pro_email_log_pro'     => false,
-                'pro_media_analyzer'    => false,
-                'pro_maintenance_pro'   => false,
-                'pro_dashboard_widgets' => false,
-                'pro_media_cleanup'     => false,
-                'pro_redirect_manager'  => false,
-                'pro_two_factor'        => false,
-                'pro_slow_query_log'         => false,
-                'pro_svg_upload'             => false,
-                'pro_post_cloner'            => false,
-                'pro_abandoned_cart'         => false,
-                'pro_discord'                => false,
-                'pro_web_push'               => false,
-                'pro_gdpr'                   => false,
-                'pro_activity_log'           => false,
-                'pro_registration_approval'  => false,
-                'pro_telegram'               => false,
-                'pro_whatsapp'               => false,
-                'pro_webp'                   => false,
-                'pro_cloudflare'             => false,
-                'pro_cod_advance'            => false,
+                // An add-on's own modules are not listed here; see sanitize().
             ),
 
             'performance' => array(
@@ -406,6 +369,19 @@ final class Dango_Utilities_Settings {
 
         foreach ( $defaults['modules'] as $module => $enabled ) {
             $out['modules'][ $module ] = ! empty( $input['modules'][ $module ] );
+        }
+
+        // An add-on's modules (registered through dango_utilities_modules) keep
+        // their on/off switch without this plugin naming them: any well-formed
+        // key is stored as a plain boolean. Only modules in the module map are
+        // ever loaded, so a stray key does nothing — and keeping the flags of a
+        // deactivated add-on means switching it back on restores its modules.
+        $extra = 0;
+        foreach ( (array) ( $input['modules'] ?? array() ) as $module => $enabled ) {
+            if ( ! is_string( $module ) || isset( $out['modules'][ $module ] ) || ! preg_match( '/^[a-z][a-z0-9_]{0,63}$/', $module ) || ++$extra > 200 ) {
+                continue;
+            }
+            $out['modules'][ $module ] = ! empty( $enabled );
         }
 
         $out['performance']['heartbeat_control']    = ( in_array( $input['performance']['heartbeat_control'] ?? 'default', array( 'default', '60s', '120s', 'disable' ), true ) ) ? $input['performance']['heartbeat_control'] : 'default';
