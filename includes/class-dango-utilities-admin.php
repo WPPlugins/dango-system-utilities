@@ -140,8 +140,8 @@ final class Dango_Utilities_Admin {
 
     public function admin_menu(): void {
         add_menu_page(
-            __( 'Dango System Utilities', 'dango-system-utilities' ),
-            __( 'Dango Utilities', 'dango-system-utilities' ),
+            __( 'DANGO System Utilities', 'dango-system-utilities' ),
+            __( 'DANGO System Utilities', 'dango-system-utilities' ),
             'manage_options',
             'dango-utilities',
             array( $this, 'render_page' ),
@@ -213,7 +213,7 @@ final class Dango_Utilities_Admin {
 
         echo '<div class="wrap dango-utilities-wrap">';
         echo '<h1>' . esc_html( $heading ) . '</h1>';
-        echo '<p class="dango-subtitle"><a href="' . esc_url( admin_url( 'admin.php?page=dango-utilities' ) ) . '">&larr; ' . esc_html__( 'Back to Dango System Utilities settings', 'dango-system-utilities' ) . '</a></p>';
+        echo '<p class="dango-subtitle"><a href="' . esc_url( admin_url( 'admin.php?page=dango-utilities' ) ) . '">&larr; ' . esc_html__( 'Back to DANGO System Utilities settings', 'dango-system-utilities' ) . '</a></p>';
         echo '<div class="dango-panel">';
         if ( $module && method_exists( $module, 'render_admin' ) ) {
             $module->render_admin();
@@ -333,7 +333,7 @@ final class Dango_Utilities_Admin {
 
 
         echo '<div class="wrap dango-utilities-wrap">';
-        echo '<h1>' . esc_html__( 'Dango System Utilities', 'dango-system-utilities' ) . '</h1>';
+        echo '<h1>' . esc_html__( 'DANGO System Utilities', 'dango-system-utilities' ) . '</h1>';
         echo '<p class="dango-subtitle">' . esc_html__( 'Centralized lightweight utilities by DANGO.', 'dango-system-utilities' ) . ' <a href="https://solutions.dango.pk" target="_blank" rel="noopener">solutions.dango.pk</a></p>';
 
         $this->render_notices();
@@ -365,6 +365,7 @@ final class Dango_Utilities_Admin {
             'performance' => __( 'Performance', 'dango-system-utilities' ),
             'security'    => __( 'Security', 'dango-system-utilities' ),
             'content'     => __( 'Content', 'dango-system-utilities' ),
+            'writing'     => __( 'Frontend Posting', 'dango-system-utilities' ),
         ];
 
         // Every media setting belongs to an add-on module, so the tab only
@@ -475,7 +476,7 @@ final class Dango_Utilities_Admin {
         }
 
         if ( ! empty( $_GET['pro_activated'] ) ) {
-            echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Dango System Utilities Pro has been installed and activated.', 'dango-system-utilities' ) . '</p></div>';
+            echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'DANGO System Utilities Pro has been installed and activated.', 'dango-system-utilities' ) . '</p></div>';
         }
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
     }
@@ -507,6 +508,9 @@ final class Dango_Utilities_Admin {
                 break;
             case 'content':
                 $this->render_tab_content( $s );
+                break;
+            case 'writing':
+                $this->render_tab_writing( $s );
                 break;
             case 'media':
                 $this->render_tab_media( $s );
@@ -1633,6 +1637,308 @@ final class Dango_Utilities_Admin {
         }
     }
 
+    /**
+     * Frontend posting: chosen customers write blog articles from the site.
+     * One module, one tab of its own, grouped the way an owner thinks about it:
+     * who, how articles are published, the form, where writers find it, emails.
+     */
+    private function render_tab_writing( array $s ): void {
+        $f   = $s['frontend_posts'];
+        $key = 'dango_utilities_settings[frontend_posts]';
+        $on  = $this->settings->is_module_enabled( 'frontend_posts' );
+
+        $this->open_section();
+        $this->module_section_header(
+            'frontend_posts',
+            __( 'Frontend Posting', 'dango-system-utilities' ),
+            true,
+            __( 'Let chosen customers write blog articles from your website, in a clean form on a page or in their My Account area, without ever seeing wp-admin. They see and manage only their own articles, and you approve each one in Posts before it goes live.', 'dango-system-utilities' )
+        );
+        $this->callout( __( 'Switching this on gives nobody access by itself. A customer can write only after you tick "Can write articles from the website" on their profile (or use Users → Bulk actions), or pick their role below. Editors and administrators can always use it.', 'dango-system-utilities' ), 'info' );
+        $this->end_section();
+
+        $this->group_heading( __( 'Who can write', 'dango-system-utilities' ), __( 'Access is opt-in, person by person or by role.', 'dango-system-utilities' ) );
+        $this->open_section();
+        echo '<table class="form-table"><tbody>';
+        $roles = $this->role_choices();
+        unset( $roles['administrator'], $roles['editor'], $roles['shop_manager'] );
+        $this->multicheck_row(
+            $key . '[writer_roles]',
+            __( 'Everyone with these roles can write', 'dango-system-utilities' ),
+            (string) $f['writer_roles'],
+            $roles,
+            __( 'Leave all unticked to give access only to the people you tick on their profile. Ticking Customer lets every customer write.', 'dango-system-utilities' ),
+            __( 'Gives a whole role the writing form at once, on top of the people ticked one by one.', 'dango-system-utilities' ),
+            __( 'Quick when a role already means "writer", such as Author or Contributor.', 'dango-system-utilities' ),
+            __( 'Ticking a broad role such as Customer or Subscriber opens the form to everyone who signs up.', 'dango-system-utilities' ),
+            __( 'None', 'dango-system-utilities' ),
+            __( 'None: tick people on their profile', 'dango-system-utilities' )
+        );
+        echo '</tbody></table>';
+        $count = class_exists( 'Dango_Utilities_Frontend_Posts' ) ? Dango_Utilities_Frontend_Posts::writer_count() : 0;
+        echo '<p>';
+        /* translators: %s: number of users */
+        echo esc_html( sprintf( _n( '%s person is ticked as a writer.', '%s people are ticked as writers.', $count, 'dango-system-utilities' ), number_format_i18n( $count ) ) ) . ' ';
+        echo '<a href="' . esc_url( admin_url( 'users.php?dango_writers=1' ) ) . '">' . esc_html__( 'See them', 'dango-system-utilities' ) . '</a> &middot; ';
+        echo '<a href="' . esc_url( admin_url( 'users.php' ) ) . '">' . esc_html__( 'Add writers on the Users screen', 'dango-system-utilities' ) . '</a>';
+        if ( ! $on ) {
+            echo ' <span class="description">' . esc_html__( '(the Users screen shows these options once the module is on)', 'dango-system-utilities' ) . '</span>';
+        }
+        echo '</p>';
+        $this->end_section();
+
+        $this->group_heading( __( 'Review and publishing', 'dango-system-utilities' ), __( 'Approval is WordPress\'s own: articles wait in Posts as Pending Review until someone who can publish posts publishes them.', 'dango-system-utilities' ) );
+        $this->open_section();
+        echo '<table class="form-table"><tbody>';
+        $this->select_row(
+            $key . '[new_status]',
+            __( 'A new article', 'dango-system-utilities' ),
+            (string) $f['new_status'],
+            array(
+                'pending' => __( 'Waits for approval (Pending Review)', 'dango-system-utilities' ),
+                'publish' => __( 'Is published straight away', 'dango-system-utilities' ),
+            ),
+            false,
+            '',
+            __( 'What happens when a writer presses Submit.', 'dango-system-utilities' ),
+            __( 'Approval keeps spam and mistakes off your site.', 'dango-system-utilities' ),
+            __( 'Publishing straight away puts whatever a writer types on your site with nobody checking it.', 'dango-system-utilities' ),
+            __( 'Waits for approval', 'dango-system-utilities' ),
+            __( 'Waits for approval', 'dango-system-utilities' )
+        );
+        $this->select_row(
+            $key . '[edit_published]',
+            __( 'When a writer changes a published article', 'dango-system-utilities' ),
+            (string) $f['edit_published'],
+            array(
+                'review' => __( 'It goes back for approval', 'dango-system-utilities' ),
+                'locked' => __( 'Published articles cannot be changed', 'dango-system-utilities' ),
+                'live'   => __( 'The change goes live straight away', 'dango-system-utilities' ),
+            ),
+            false,
+            __( 'Going back for approval hides the article from the site until you publish it again.', 'dango-system-utilities' ),
+            __( 'Stops an approved article from being edited into something you would not have approved.', 'dango-system-utilities' ),
+            __( 'Every change is checked before readers see it.', 'dango-system-utilities' ),
+            __( '"Straight away" means an approved writer can change a live article to anything, including spam links.', 'dango-system-utilities' ),
+            __( 'It goes back for approval', 'dango-system-utilities' ),
+            __( 'It goes back for approval', 'dango-system-utilities' )
+        );
+        $this->select_row(
+            $key . '[delete]',
+            __( 'Writers can delete', 'dango-system-utilities' ),
+            (string) $f['delete'],
+            array(
+                'unpublished' => __( 'Their drafts and articles still waiting for approval', 'dango-system-utilities' ),
+                'any'         => __( 'Any of their own articles, published ones too', 'dango-system-utilities' ),
+                'none'        => __( 'Nothing: only you can delete articles', 'dango-system-utilities' ),
+            ),
+            false,
+            __( 'Deleted articles go to the bin in Posts, where you can restore them for 30 days.', 'dango-system-utilities' ),
+            __( 'Whether writers can remove their own articles. They can never touch anyone else\'s.', 'dango-system-utilities' ),
+            __( 'Writers tidy up their own drafts without asking you.', 'dango-system-utilities' ),
+            __( 'Letting writers delete published articles can break links other pages point to.', 'dango-system-utilities' ),
+            __( 'Drafts and waiting articles', 'dango-system-utilities' ),
+            __( 'Drafts and waiting articles', 'dango-system-utilities' )
+        );
+        $this->input_row(
+            $key . '[daily_limit]',
+            __( 'New articles per writer per day', 'dango-system-utilities' ),
+            (int) $f['daily_limit'],
+            'number',
+            false,
+            __( '0 = no limit. Editors and administrators are never limited.', 'dango-system-utilities' ),
+            __( 'Caps how many articles one writer can start in 24 hours, deleted ones included.', 'dango-system-utilities' ),
+            __( 'A hijacked or careless account cannot flood your review queue.', 'dango-system-utilities' ),
+            __( 'Set it too low and a keen writer is turned away.', 'dango-system-utilities' ),
+            '5',
+            '5'
+        );
+        $this->checkbox_row(
+            $key . '[nofollow_links]',
+            __( 'Mark writers\' links as user content', 'dango-system-utilities' ),
+            (bool) $f['nofollow_links'],
+            false,
+            '',
+            __( 'Adds rel="nofollow ugc" to links in articles written by customers, the way WordPress marks links in comments.', 'dango-system-utilities' ),
+            __( 'A link placed to win search ranking earns nothing, so there is no reason to spam one in.', 'dango-system-utilities' ),
+            __( 'Genuine links in customer articles pass no search ranking either.', 'dango-system-utilities' ),
+            '',
+            __( 'Enabled', 'dango-system-utilities' )
+        );
+        echo '</tbody></table>';
+        $this->end_section();
+
+        $this->group_heading( __( 'The writing form', 'dango-system-utilities' ) );
+        $this->open_section();
+        echo '<table class="form-table"><tbody>';
+        $this->select_row(
+            $key . '[featured_image]',
+            __( 'Cover image', 'dango-system-utilities' ),
+            (string) $f['featured_image'],
+            array(
+                'optional' => __( 'Optional', 'dango-system-utilities' ),
+                'required' => __( 'Required', 'dango-system-utilities' ),
+                'off'      => __( 'Not asked for', 'dango-system-utilities' ),
+            ),
+            false,
+            __( 'JPG, PNG, WEBP or GIF, checked on the server. A writer can upload 20 images a day.', 'dango-system-utilities' ),
+            __( 'The article\'s featured image, uploaded by drag and drop.', 'dango-system-utilities' ),
+            __( 'Articles look finished on your blog page.', 'dango-system-utilities' ),
+            __( 'Required can put off writers who have no picture to hand.', 'dango-system-utilities' ),
+            __( 'Optional', 'dango-system-utilities' ),
+            __( 'Optional', 'dango-system-utilities' )
+        );
+        $this->input_row(
+            $key . '[max_upload_mb]',
+            __( 'Largest image (MB)', 'dango-system-utilities' ),
+            (float) $f['max_upload_mb'],
+            'number',
+            false,
+            /* translators: %s: size in MB */
+            sprintf( __( 'Your server accepts up to %s MB; a larger value here is capped to that.', 'dango-system-utilities' ), number_format_i18n( wp_max_upload_size() / MB_IN_BYTES, 1 ) ),
+            __( 'Images larger than this are refused before they upload.', 'dango-system-utilities' ),
+            __( 'Keeps phone photos of 15 MB out of your media library.', 'dango-system-utilities' ),
+            __( 'Too small and ordinary photos are refused.', 'dango-system-utilities' ),
+            '5',
+            '5'
+        );
+        $this->select_row(
+            $key . '[categories]',
+            __( 'Category', 'dango-system-utilities' ),
+            (string) $f['categories'],
+            array(
+                'single'   => __( 'Writer picks one', 'dango-system-utilities' ),
+                'multiple' => __( 'Writer picks one or more', 'dango-system-utilities' ),
+                'off'      => __( 'Not asked: you file the article', 'dango-system-utilities' ),
+            ),
+            false,
+            '',
+            __( 'Whether the form asks which category the article belongs in.', 'dango-system-utilities' ),
+            __( 'Articles arrive already filed.', 'dango-system-utilities' ),
+            __( 'Writers sometimes pick the wrong one; you can change it when you approve.', 'dango-system-utilities' ),
+            __( 'Writer picks one', 'dango-system-utilities' ),
+            __( 'Writer picks one', 'dango-system-utilities' )
+        );
+        $cats = array();
+        foreach ( get_categories( array( 'hide_empty' => false ) ) as $cat ) {
+            $cats[ (string) $cat->term_id ] = $cat->name;
+        }
+        $this->multicheck_row(
+            $key . '[allowed_cats]',
+            __( 'Categories writers can choose', 'dango-system-utilities' ),
+            (string) $f['allowed_cats'],
+            $cats,
+            __( 'None ticked = every category.', 'dango-system-utilities' ),
+            __( 'Narrows the category list writers see.', 'dango-system-utilities' ),
+            __( 'Keeps customer articles out of categories meant for your own news.', 'dango-system-utilities' ),
+            __( 'A new category you add later is not offered until you tick it here.', 'dango-system-utilities' ),
+            __( 'Every category', 'dango-system-utilities' ),
+            __( 'Only the categories meant for customer articles', 'dango-system-utilities' )
+        );
+        $this->select_row(
+            $key . '[tags]',
+            __( 'Tags', 'dango-system-utilities' ),
+            (string) $f['tags'],
+            array(
+                'new'      => __( 'Writers add tags, new ones too', 'dango-system-utilities' ),
+                'existing' => __( 'Writers use tags that already exist', 'dango-system-utilities' ),
+                'off'      => __( 'Not asked', 'dango-system-utilities' ),
+            ),
+            false,
+            __( 'At most five tags per article, 30 characters each.', 'dango-system-utilities' ),
+            __( 'Whether writers can tag their articles.', 'dango-system-utilities' ),
+            __( 'Readers find related articles through tags.', 'dango-system-utilities' ),
+            __( 'Letting writers create tags can fill your tag list with near-duplicates.', 'dango-system-utilities' ),
+            __( 'New ones too', 'dango-system-utilities' ),
+            __( 'New ones too, or existing only on a busy site', 'dango-system-utilities' )
+        );
+        $this->checkbox_row(
+            $key . '[excerpt]',
+            __( 'Ask for a short summary', 'dango-system-utilities' ),
+            (bool) $f['excerpt'],
+            false,
+            '',
+            __( 'An optional excerpt field, shown by most themes on the blog page.', 'dango-system-utilities' ),
+            __( 'Writers describe their article in their own words.', 'dango-system-utilities' ),
+            __( 'One more field on the form.', 'dango-system-utilities' ),
+            '',
+            __( 'Enabled', 'dango-system-utilities' )
+        );
+        echo '</tbody></table>';
+        $this->end_section();
+
+        $this->group_heading( __( 'Where writers find it', 'dango-system-utilities' ) );
+        $this->open_section();
+        echo '<table class="form-table"><tbody>';
+        $pages = array( '0' => __( '— None —', 'dango-system-utilities' ) );
+        foreach ( get_pages( array( 'post_status' => 'publish' ) ) as $page ) {
+            $pages[ (string) $page->ID ] = $page->post_title;
+        }
+        $this->select_row(
+            $key . '[page_id]',
+            __( 'Writers\' page', 'dango-system-utilities' ),
+            (string) (int) $f['page_id'],
+            $pages,
+            false,
+            /* translators: %s: shortcode */
+            sprintf( __( 'Any page holding the shortcode %s. Links in emails and after saving lead here.', 'dango-system-utilities' ), '[dango_articles]' ),
+            __( 'The page where writers see their articles and write new ones.', 'dango-system-utilities' ),
+            __( 'A page of its own can be linked from your menu, footer or emails.', 'dango-system-utilities' ),
+            __( 'Without a page and without the My Account tab, writers have nowhere to go.', 'dango-system-utilities' ),
+            '',
+            __( 'A page, or the My Account tab on a store', 'dango-system-utilities' )
+        );
+        if ( class_exists( 'WooCommerce' ) ) {
+            $this->checkbox_row(
+                $key . '[account_tab]',
+                __( 'Add a tab to My Account', 'dango-system-utilities' ),
+                (bool) $f['account_tab'],
+                false,
+                __( 'Only writers see it.', 'dango-system-utilities' ),
+                __( 'Puts the same writing studio in the customer\'s My Account area, styled by your theme.', 'dango-system-utilities' ),
+                __( 'Customers find it where they already manage their orders.', 'dango-system-utilities' ),
+                __( 'One more tab in My Account for the people you made writers.', 'dango-system-utilities' ),
+                '',
+                __( 'Enabled', 'dango-system-utilities' )
+            );
+            $this->input_row( $key . '[account_title]', __( 'Tab name', 'dango-system-utilities' ), (string) $f['account_title'], 'text', false, '', __( 'The label in the My Account menu.', 'dango-system-utilities' ), '', '', 'My Articles', '' );
+            $this->input_row( $key . '[account_slug]', __( 'Tab address', 'dango-system-utilities' ), (string) $f['account_slug'], 'text', false, __( 'Lowercase letters, numbers and dashes. Must not match another My Account tab.', 'dango-system-utilities' ), __( 'The last part of the tab\'s web address, as in /my-account/my-articles/.', 'dango-system-utilities' ), '', __( 'Changing it breaks old links to the tab.', 'dango-system-utilities' ), 'my-articles', '' );
+        }
+        echo '</tbody></table>';
+        $this->end_section();
+
+        $this->group_heading( __( 'Emails', 'dango-system-utilities' ) );
+        $this->open_section();
+        echo '<table class="form-table"><tbody>';
+        $this->checkbox_row(
+            $key . '[notify_admin]',
+            __( 'Email me when an article needs review', 'dango-system-utilities' ),
+            (bool) $f['notify_admin'],
+            false,
+            __( 'Once per article sent for review, and when a published one is changed. Never for drafts.', 'dango-system-utilities' ),
+            __( 'A short email with a link straight to the article in Posts.', 'dango-system-utilities' ),
+            __( 'Nothing waits in the queue unnoticed.', 'dango-system-utilities' ),
+            __( 'A busy site sends one email per article.', 'dango-system-utilities' ),
+            '',
+            __( 'Enabled', 'dango-system-utilities' )
+        );
+        $this->input_row( $key . '[notify_to]', __( 'Send review emails to', 'dango-system-utilities' ), (string) $f['notify_to'], 'text', false, __( 'One or more addresses, separated by commas. Empty = the site\'s admin email.', 'dango-system-utilities' ), __( 'Who reviews customer articles.', 'dango-system-utilities' ), '', '', (string) get_option( 'admin_email' ), '' );
+        $this->checkbox_row(
+            $key . '[notify_writer]',
+            __( 'Email the writer when their article is published', 'dango-system-utilities' ),
+            (bool) $f['notify_writer'],
+            false,
+            __( 'Only for articles written from the website, and not when they published it themselves.', 'dango-system-utilities' ),
+            __( 'Tells the writer their article was approved, with a link to it.', 'dango-system-utilities' ),
+            __( 'Writers come back to see and share their article.', 'dango-system-utilities' ),
+            __( 'None.', 'dango-system-utilities' ),
+            '',
+            __( 'Enabled', 'dango-system-utilities' )
+        );
+        echo '</tbody></table>';
+        $this->end_section();
+    }
+
     private function render_tab_content( array $s ): void {
         $this->settings_search( $s );
 
@@ -2750,6 +3056,20 @@ final class Dango_Utilities_Admin {
 
     private function render_tab_operational( string $tab ): void {
         switch ( $tab ) {
+            case 'writing':
+                if ( $this->settings->is_module_enabled( 'frontend_posts' ) ) {
+                    $pending = (int) ( wp_count_posts( 'post' )->pending ?? 0 );
+                    echo '<div class="dango-card dango-wide" style="margin-top: 20px;"><h3>' . esc_html__( 'Getting started', 'dango-system-utilities' ) . '</h3><ol>';
+                    echo '<li>' . esc_html__( 'Give writers a place: create a page below, or use the My Account tab.', 'dango-system-utilities' ) . '</li>';
+                    echo '<li>' . esc_html__( 'Choose who writes: on Users, tick people with Bulk actions → "Allow writing articles", or tick a role above.', 'dango-system-utilities' ) . '</li>';
+                    echo '<li>' . esc_html__( 'Approve articles in Posts → Pending.', 'dango-system-utilities' ) . '</li></ol><p>';
+                    echo '<a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=dango_fp_create_page' ), 'dango_fp_create_page' ) ) . '">' . esc_html__( 'Create a "Write for us" page', 'dango-system-utilities' ) . '</a> ';
+                    /* translators: %s: number of articles */
+                    echo '<a class="button" href="' . esc_url( admin_url( 'edit.php?post_status=pending&post_type=post' ) ) . '">' . esc_html( sprintf( _n( '%s article waiting for review', '%s articles waiting for review', $pending, 'dango-system-utilities' ), number_format_i18n( $pending ) ) ) . '</a>';
+                    echo '</p></div>';
+                }
+                break;
+
             case 'performance':
                 if ( isset( $this->modules['pro_slow_query_log'] ) && method_exists( $this->modules['pro_slow_query_log'], 'render_admin' ) ) {
                     echo '<hr style="margin: 28px 0;">';
@@ -3252,7 +3572,20 @@ final class Dango_Utilities_Admin {
         $this->checkbox_row( 'dango_utilities_settings[woocommerce][password_require_uppercase]', __( 'Require an uppercase letter (A–Z)', 'dango-system-utilities' ), $w['password_require_uppercase'] ?? false );
         $this->checkbox_row( 'dango_utilities_settings[woocommerce][password_require_number]', __( 'Require a number (0–9)', 'dango-system-utilities' ), $w['password_require_number'] ?? false );
         $this->checkbox_row( 'dango_utilities_settings[woocommerce][password_require_special]', __( 'Require a special character (! ? @ # …)', 'dango-system-utilities' ), $w['password_require_special'] ?? false, false, __( 'Any character that is not a letter or number.', 'dango-system-utilities' ) );
-        $this->input_row( 'dango_utilities_settings[woocommerce][password_min_strength]', __( 'Minimum strength meter (0–4, optional)', 'dango-system-utilities' ), $w['password_min_strength'], 'number', false, __( '0 = off (recommended when using character rules), up to 4 = must be very strong.', 'dango-system-utilities' ) );
+        $this->select_row(
+            'dango_utilities_settings[woocommerce][password_min_strength]',
+            __( 'Strength meter must show at least', 'dango-system-utilities' ),
+            (string) (int) $w['password_min_strength'],
+            array(
+                '0' => __( 'Off — use only the rules above', 'dango-system-utilities' ),
+                '1' => __( 'Weak', 'dango-system-utilities' ),
+                '2' => __( 'Medium', 'dango-system-utilities' ),
+                '3' => __( 'Strong', 'dango-system-utilities' ),
+                '4' => __( 'Very strong', 'dango-system-utilities' ),
+            ),
+            false,
+            __( 'The coloured meter WooCommerce shows under the password field. "Off" is best when you use the character rules above.', 'dango-system-utilities' )
+        );
         echo '</tbody></table>';
 
         $wc = 'dango_utilities_settings[woocommerce]';
@@ -3336,8 +3669,30 @@ final class Dango_Utilities_Admin {
         echo '<h4>📦 ' . esc_html__( 'Weight-Based Shipping Tiers', 'dango-system-utilities' ) . '</h4>';
         echo '<table class="form-table"><tbody>';
         $this->checkbox_row( 'dango_utilities_settings[woocommerce][shipping_enabled]', __( 'Enable weight-based shipping', 'dango-system-utilities' ), $w['shipping_enabled'], false, __( 'Overrides shipping cost and label based on total cart weight brackets.', 'dango-system-utilities' ) );
-        $this->input_row( 'dango_utilities_settings[woocommerce][shipping_methods]', __( 'Apply to shipping method IDs', 'dango-system-utilities' ), $w['shipping_methods'], 'text', false, __( 'Comma-separated WooCommerce shipping method IDs, e.g. "flat_rate,local_pickup".', 'dango-system-utilities' ) );
-        $this->input_row( 'dango_utilities_settings[woocommerce][shipping_currency_label]', __( 'Cost prefix in label', 'dango-system-utilities' ), $w['shipping_currency_label'], 'text', false, __( 'Text shown before the calculated cost in shipping label, e.g. "Rs."', 'dango-system-utilities' ) );
+        $this->multicheck_row(
+            'dango_utilities_settings[woocommerce][shipping_methods]',
+            __( 'Use the weight price for', 'dango-system-utilities' ),
+            (string) $w['shipping_methods'],
+            $this->shipping_method_choices(),
+            __( 'Tick the delivery options whose price should come from the weight bands below. Options you leave unticked keep the price set in WooCommerce → Settings → Shipping.', 'dango-system-utilities' ),
+            __( 'Each option shows the shipping zones that use it, so you can see which customers it affects.', 'dango-system-utilities' ),
+            __( 'Weight pricing applies only where you want it; free shipping and pickup keep their own price.', 'dango-system-utilities' ),
+            __( 'With nothing ticked, the weight bands are not used anywhere.', 'dango-system-utilities' ),
+            __( 'Flat rate', 'dango-system-utilities' ),
+            __( 'Flat rate', 'dango-system-utilities' )
+        );
+        $this->input_row(
+            'dango_utilities_settings[woocommerce][shipping_currency_label]',
+            __( 'Currency shown in the delivery label', 'dango-system-utilities' ),
+            $w['shipping_currency_label'],
+            'text',
+            false,
+            sprintf(
+                /* translators: %s: the store currency symbol */
+                __( 'Shown before the price in the label customers see, e.g. "Delivery (1.5kg): Rs. 400". Leave blank to use your store currency (%s).', 'dango-system-utilities' ),
+                function_exists( 'get_woocommerce_currency_symbol' ) ? html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ) : ''
+            )
+        );
         echo '</tbody></table>';
 
         $this->render_shipping_bands( is_array( $w['shipping_bands'] ?? null ) ? $w['shipping_bands'] : array() );
@@ -3549,7 +3904,7 @@ final class Dango_Utilities_Admin {
 
         echo '<h4 style="margin-top:20px;">⚙️ ' . esc_html__( 'Tool Options', 'dango-system-utilities' ) . '</h4><table class="form-table"><tbody>';
         $this->select_row( 'dango_utilities_settings[extra_tools][admin_notice_scope]', __( 'Admin notice scope', 'dango-system-utilities' ), $e['admin_notice_scope'] ?? 'dango', array(
-            'dango' => __( 'Dango System Utilities screens only (Recommended)', 'dango-system-utilities' ),
+            'dango' => __( 'DANGO System Utilities screens only (Recommended)', 'dango-system-utilities' ),
             'all'   => __( 'Site-wide (all admin pages)', 'dango-system-utilities' ),
         ), false, __( 'Where the notice manager is allowed to hide notices.', 'dango-system-utilities' ) );
         $this->textarea_row( 'dango_utilities_settings[extra_tools][admin_notice_selectors]', __( 'Notice CSS selectors to hide', 'dango-system-utilities' ), $e['admin_notice_selectors'], false, __( 'Optional. One CSS selector per line, e.g. .my-plugin-upsell.', 'dango-system-utilities' ) );
@@ -3728,6 +4083,41 @@ final class Dango_Utilities_Admin {
         echo $this->description_html( $description ) . '</td></tr>';
     }
 
+    /**
+     * The store's delivery options as method type => "Flat rate — used in:
+     * Pakistan, Lahore". The weight price matches on the method type, so one
+     * tick covers every zone that offers that option.
+     */
+    private function shipping_method_choices(): array {
+        if ( ! function_exists( 'WC' ) || ! class_exists( 'WC_Shipping_Zones' ) ) {
+            return array();
+        }
+        $used    = array();
+        $zones   = WC_Shipping_Zones::get_zones();
+        $zones[] = array(
+            'zone_name'        => __( 'Locations not covered by your other zones', 'dango-system-utilities' ),
+            'shipping_methods' => ( new WC_Shipping_Zone( 0 ) )->get_shipping_methods(),
+        );
+        foreach ( $zones as $zone ) {
+            foreach ( (array) ( $zone['shipping_methods'] ?? array() ) as $method ) {
+                if ( is_object( $method ) && isset( $method->id ) && 'yes' === ( $method->enabled ?? 'yes' ) ) {
+                    $used[ $method->id ][] = (string) $zone['zone_name'];
+                }
+            }
+        }
+        $choices = array();
+        foreach ( WC()->shipping()->get_shipping_methods() as $id => $method ) {
+            $title = wp_strip_all_tags( (string) $method->get_method_title() );
+            $title = '' !== $title ? $title : (string) $id;
+            $choices[ $id ] = isset( $used[ $id ] )
+                /* translators: 1: shipping method, 2: list of shipping zones */
+                ? sprintf( __( '%1$s — used in: %2$s', 'dango-system-utilities' ), $title, implode( ', ', array_unique( $used[ $id ] ) ) )
+                /* translators: %s: shipping method */
+                : sprintf( __( '%s — not used in any zone yet', 'dango-system-utilities' ), $title );
+        }
+        return $choices;
+    }
+
     /** Every role registered on this site, as key => display name. */
     private function role_choices(): array {
         if ( ! function_exists( 'wp_roles' ) ) {
@@ -3791,7 +4181,7 @@ final class Dango_Utilities_Admin {
      */
     private function render_upgrade_tab(): void {
         echo '<div class="dango-addon-box">';
-        echo '<h2>' . esc_html__( 'Dango System Utilities Pro (separate add-on)', 'dango-system-utilities' ) . '</h2>';
+        echo '<h2>' . esc_html__( 'DANGO System Utilities Pro (separate add-on)', 'dango-system-utilities' ) . '</h2>';
         echo '<p>' . esc_html__( 'Pro is a separate, commercially licensed plugin from DANGO. It is not required, is not bundled here, and this plugin is fully functional without it. Installing it adds modules of its own and extends a few of the ones you already have; removing it leaves everything here working exactly as before.', 'dango-system-utilities' ) . '</p>';
         echo '</div>';
 
@@ -3915,8 +4305,9 @@ final class Dango_Utilities_Admin {
                 array( __( 'Top customer cities, gateway performance, peak-hour heatmap, CSV export', 'dango-system-utilities' ), false ),
                 array( __( 'Tax-year sales summary: sales, refunds, discounts, delivery charges, tax and payment methods for a financial year, with CSV', 'dango-system-utilities' ), false ),
                 array( __( 'Advance payment on cash-on-delivery orders: the customer pays part online before dispatch, for every order or only riskier ones', 'dango-system-utilities' ), false ),
-                array( __( 'Order calls: a phone-verification queue for cash-on-delivery orders, shared by your team, with call agents who see only the queue', 'dango-system-utilities' ), false ),
-                array( __( 'Call results on the orders list: confirmed, no answer, call back, rejected, who called and when, with one-tap call and WhatsApp buttons', 'dango-system-utilities' ), false ),
+                array( __( 'Order calls: a phone-verification queue for cash-on-delivery orders, shared by your team, with call agents who see only the queue, and follow-up calls when a courier cannot deliver', 'dango-system-utilities' ), false ),
+                array( __( 'Call results on the orders list and on each order: confirmed, no answer, call back, rejected, who called and when, with one-tap call and WhatsApp buttons', 'dango-system-utilities' ), false ),
+                array( __( 'Order calls screen: items, delivery address and payment status on every call, and a manager approves cancelling orders nobody could reach', 'dango-system-utilities' ), false ),
                 array( __( 'Abandoned cart recovery emails', 'dango-system-utilities' ), false ),
                 array( __( 'Order origin and quick stats dashboard widgets', 'dango-system-utilities' ), false ),
             ),
@@ -3924,6 +4315,7 @@ final class Dango_Utilities_Admin {
                 array( __( 'Search analytics: top searches, zero-result keywords, CSV export', 'dango-system-utilities' ), true ),
                 array( __( 'Re-check zero-result searches against your catalogue as it is today', 'dango-system-utilities' ), true ),
                 array( __( 'Search Meter one-click import', 'dango-system-utilities' ), true ),
+                array( __( 'Frontend posting: chosen customers write blog articles from the site or their My Account area, you approve each one in Posts', 'dango-system-utilities' ), true ),
                 array( __( 'Maintenance mode', 'dango-system-utilities' ), true ),
                 array( __( 'Custom maintenance page with countdown and IP bypass', 'dango-system-utilities' ), false ),
                 array( __( 'Post and page cloner', 'dango-system-utilities' ), false ),
@@ -4006,7 +4398,7 @@ final class Dango_Utilities_Admin {
 
         $settings = $this->settings->all();
         $payload  = array(
-            'generator'   => 'Dango System Utilities by DANGO',
+            'generator'   => 'DANGO System Utilities by DANGO',
             'version'     => DANGO_UTILITIES_VERSION,
             'exported_at' => current_time( 'mysql' ),
             'site_url'    => get_site_url(),

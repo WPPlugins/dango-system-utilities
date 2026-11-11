@@ -292,7 +292,7 @@ final class Dango_Utilities_WooCommerce {
             return;
         }
 
-        $sender_name  = (string) $this->settings->get( 'woocommerce', 'trashed_order_sender_name', 'Dango System Utilities WooCommerce Alert' );
+        $sender_name  = (string) $this->settings->get( 'woocommerce', 'trashed_order_sender_name', 'DANGO System Utilities WooCommerce Alert' );
         $sender_email = sanitize_email( (string) $this->settings->get( 'woocommerce', 'trashed_order_sender_email', get_option( 'admin_email' ) ) );
         $headers = array( 'Content-Type: text/plain; charset=UTF-8' );
         if ( is_email( $sender_email ) ) {
@@ -381,7 +381,10 @@ View Order: %s",
 
         $cost    = $this->calculate_shipping_cost( $weight );
         $methods = array_filter( array_map( 'trim', explode( ',', (string) $this->settings->get( 'woocommerce', 'shipping_methods', 'flat_rate' ) ) ) );
-        $label_prefix = (string) $this->settings->get( 'woocommerce', 'shipping_currency_label', 'Rs.' );
+        $label_prefix = trim( (string) $this->settings->get( 'woocommerce', 'shipping_currency_label', '' ) );
+        if ( '' === $label_prefix ) {
+            $label_prefix = html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' );
+        }
 
         foreach ( $rates as $rate_id => $rate ) {
             if ( in_array( $rate->method_id, $methods, true ) ) {

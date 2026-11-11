@@ -58,7 +58,7 @@ final class Dango_Utilities_Diagnostics {
     public function test_email(): void {
         $this->verify( 'dango_utilities_test_email' );
         $start = microtime( true );
-        $sent  = wp_mail( get_option( 'admin_email' ), 'Dango System Utilities Email Test', 'This is a System Utilities diagnostic test email sent to verify your server mail configuration.' );
+        $sent  = wp_mail( get_option( 'admin_email' ), 'DANGO System Utilities Email Test', 'This is a System Utilities diagnostic test email sent to verify your server mail configuration.' );
         $ms    = round( ( microtime( true ) - $start ) * 1000 );
         $this->redirect( array( $sent ? 'email_ok' : 'email_fail' => $sent ? $ms : 1 ) );
     }
@@ -365,7 +365,7 @@ final class Dango_Utilities_Diagnostics {
     public function register_dashboard_widget(): void {
         wp_add_dashboard_widget(
             'dango_utilities_dashboard_widget',
-            __( 'Dango System Utilities Status', 'dango-system-utilities' ),
+            __( 'DANGO System Utilities Status', 'dango-system-utilities' ),
             array( $this, 'dashboard_widget_content' )
         );
     }

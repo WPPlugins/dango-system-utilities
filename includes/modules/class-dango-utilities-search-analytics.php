@@ -538,7 +538,7 @@ final class Dango_Utilities_Search_Analytics {
 
     public function register_dashboard_widget(): void {
         if ( $this->can_view() ) {
-            wp_add_dashboard_widget( 'dango_utilities_search_widget', __( 'Dango System Utilities Search Analytics', 'dango-system-utilities' ), array( $this, 'render_dashboard_widget' ) );
+            wp_add_dashboard_widget( 'dango_utilities_search_widget', __( 'DANGO System Utilities Search Analytics', 'dango-system-utilities' ), array( $this, 'render_dashboard_widget' ) );
         }
     }
     /**

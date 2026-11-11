@@ -81,6 +81,6 @@ final class Dango_Utilities_Logger {
         }
 
         $timestamp = current_time( 'mysql' );
-        error_log( "[{$timestamp}] [Dango System Utilities: {$context}] {$message}\n", 3, $file ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+        error_log( "[{$timestamp}] [DANGO System Utilities: {$context}] {$message}\n", 3, $file ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
     }
 }

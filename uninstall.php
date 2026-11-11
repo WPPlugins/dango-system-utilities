@@ -33,6 +33,13 @@ delete_option( 'dango_utilities_custom_schedules' );
 delete_option( 'dango_utilities_email_log' );
 delete_option( 'dango_utilities_searchmeter_migrated' );
 delete_option( 'dango_utilities_task_runs' );
+delete_option( 'dango_utilities_fp_flush' );
+
+// Frontend posting: the per-user "can write articles" tick. The articles
+// themselves are the site's content and stay.
+foreach ( get_users( array( 'capability' => 'dango_write_articles', 'fields' => 'all' ) ) as $dango_writer ) {
+    $dango_writer->remove_cap( 'dango_write_articles' );
+}
 
 // ---- Transients ----
 // Named ones first, then a prefix sweep for the hash-keyed analytics caches

@@ -147,7 +147,7 @@ final class Dango_Utilities_Extra_Tools {
         if ( 3 === $count ) {
             wp_mail(
                 $email,
-                __( 'Dango System Utilities: failed login alert', 'dango-system-utilities' ),
+                __( 'DANGO System Utilities: failed login alert', 'dango-system-utilities' ),
                 sprintf( "Three failed login attempts were detected.\n\nUsername: %s\nIP: %s\nSite: %s", $username, $ip, home_url() )
             );
         }

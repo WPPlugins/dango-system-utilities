@@ -15,6 +15,7 @@ final class Dango_Utilities_Settings {
                 'search_analytics' => false,
                 'data_purging'     => false,
                 'captcha'          => false,
+                'frontend_posts'   => false,
                 // An add-on's own modules are not listed here; see sanitize().
             ),
 
@@ -76,11 +77,11 @@ final class Dango_Utilities_Settings {
                 'trashed_order_alerts'      => false,
                 'order_customer_link'       => true,
                 'trashed_order_recipients'  => get_option( 'admin_email' ),
-                'trashed_order_sender_name' => 'Dango System Utilities WooCommerce Alert',
+                'trashed_order_sender_name' => 'DANGO System Utilities WooCommerce Alert',
                 'trashed_order_sender_email'=> get_option( 'admin_email' ),
                 'shipping_enabled'          => false,
                 'shipping_methods'          => 'flat_rate',
-                'shipping_currency_label'   => 'Rs.',
+                'shipping_currency_label'   => '',
                 // Weight bands: each entry is [ 'max' => kg, 'cost' => amount ], sorted ascending by max.
                 // A cart weight is charged the cost of the first band whose max it does not exceed.
                 'shipping_bands'            => array(
@@ -108,6 +109,28 @@ final class Dango_Utilities_Settings {
                 'summary_retention_days'   => 90,
                 'recent_retention_days'    => 30,
                 'recent_history_limit'     => 500,
+            ),
+            // Frontend posting: who may write is opt-in (a profile tick or a role chosen here).
+            'frontend_posts' => array(
+                'writer_roles'   => '',
+                'new_status'     => 'pending',
+                'edit_published' => 'review',
+                'delete'         => 'unpublished',
+                'daily_limit'    => 5,
+                'featured_image' => 'optional',
+                'max_upload_mb'  => 5,
+                'categories'     => 'single',
+                'allowed_cats'   => '',
+                'tags'           => 'new',
+                'excerpt'        => true,
+                'nofollow_links' => true,
+                'page_id'        => 0,
+                'account_tab'    => true,
+                'account_title'  => 'My Articles',
+                'account_slug'   => 'my-articles',
+                'notify_admin'   => true,
+                'notify_to'      => '',
+                'notify_writer'  => true,
             ),
             'data_purging' => array(
                 'delete_settings_on_uninstall' => false,
@@ -324,7 +347,16 @@ final class Dango_Utilities_Settings {
             $merged[ $section ] = array_merge( $current_section, $incoming_section );
         }
 
-        update_option( DANGO_UTILITIES_OPTION, self::sanitize( $merged ), false );
+        $clean = self::sanitize( $merged );
+        update_option( DANGO_UTILITIES_OPTION, $clean, false );
+
+        // The My Account tab's address lives in the rewrite rules: rebuild them
+        // on the next request whenever it can have changed.
+        $was = array( $current['modules']['frontend_posts'] ?? false, $current['frontend_posts']['account_tab'] ?? true, $current['frontend_posts']['account_slug'] ?? '' );
+        $now = array( $clean['modules']['frontend_posts'], $clean['frontend_posts']['account_tab'], $clean['frontend_posts']['account_slug'] );
+        if ( $was !== $now ) {
+            update_option( 'dango_utilities_fp_flush', 1, false );
+        }
     }
 
     /**
@@ -424,8 +456,8 @@ final class Dango_Utilities_Settings {
         $out['woocommerce']['trashed_order_recipients']   = self::sanitize_email_list( $woo['trashed_order_recipients'] ?? get_option( 'admin_email' ) );
         $out['woocommerce']['trashed_order_sender_name']  = sanitize_text_field( $woo['trashed_order_sender_name'] ?? $defaults['woocommerce']['trashed_order_sender_name'] );
         $out['woocommerce']['trashed_order_sender_email'] = sanitize_email( $woo['trashed_order_sender_email'] ?? get_option( 'admin_email' ) );
-        $out['woocommerce']['shipping_methods']           = sanitize_text_field( $woo['shipping_methods'] ?? 'flat_rate' );
-        $out['woocommerce']['shipping_currency_label']    = sanitize_text_field( $woo['shipping_currency_label'] ?? 'Rs.' );
+        $out['woocommerce']['shipping_methods']           = self::sanitize_key_list( $woo['shipping_methods'] ?? 'flat_rate' );
+        $out['woocommerce']['shipping_currency_label']    = sanitize_text_field( $woo['shipping_currency_label'] ?? '' );
         $out['woocommerce']['shipping_extra_per_kg']      = max( 0, (float) ( $woo['shipping_extra_per_kg'] ?? 200 ) );
         // Legacy fields retained so older saved data / filters still resolve.
         $out['woocommerce']['shipping_base_half_kg']      = max( 0, (float) ( $woo['shipping_base_half_kg'] ?? 250 ) );
@@ -447,6 +479,31 @@ final class Dango_Utilities_Settings {
         $out['search_analytics']['summary_retention_days']   = max( 1, absint( $search['summary_retention_days'] ?? 90 ) );
         $out['search_analytics']['recent_retention_days']    = max( 1, absint( $search['recent_retention_days'] ?? 30 ) );
         $out['search_analytics']['recent_history_limit']     = max( 10, min( 10000, absint( $search['recent_history_limit'] ?? 500 ) ) );
+
+        $fp  = $input['frontend_posts'] ?? array();
+        $fpd = $defaults['frontend_posts'];
+        $pick = static function ( string $key, array $allowed ) use ( $fp, $fpd ): string {
+            return in_array( (string) ( $fp[ $key ] ?? '' ), $allowed, true ) ? (string) $fp[ $key ] : $fpd[ $key ];
+        };
+        $out['frontend_posts']['writer_roles']   = self::sanitize_key_list( $fp['writer_roles'] ?? '' );
+        $out['frontend_posts']['new_status']     = $pick( 'new_status', array( 'pending', 'publish' ) );
+        $out['frontend_posts']['edit_published'] = $pick( 'edit_published', array( 'review', 'locked', 'live' ) );
+        $out['frontend_posts']['delete']         = $pick( 'delete', array( 'unpublished', 'any', 'none' ) );
+        $out['frontend_posts']['daily_limit']    = min( 100, absint( $fp['daily_limit'] ?? $fpd['daily_limit'] ) );
+        $out['frontend_posts']['featured_image'] = $pick( 'featured_image', array( 'optional', 'required', 'off' ) );
+        $out['frontend_posts']['max_upload_mb']  = (float) max( 0.5, min( 50, round( (float) ( $fp['max_upload_mb'] ?? $fpd['max_upload_mb'] ), 1 ) ) );
+        $out['frontend_posts']['categories']     = $pick( 'categories', array( 'single', 'multiple', 'off' ) );
+        $out['frontend_posts']['allowed_cats']   = implode( ',', array_filter( array_map( 'absint', explode( ',', self::sanitize_key_list( $fp['allowed_cats'] ?? '' ) ) ) ) );
+        $out['frontend_posts']['tags']           = $pick( 'tags', array( 'new', 'existing', 'off' ) );
+        $out['frontend_posts']['page_id']        = absint( $fp['page_id'] ?? 0 );
+        $out['frontend_posts']['account_title']  = sanitize_text_field( $fp['account_title'] ?? $fpd['account_title'] );
+        $slug = sanitize_title( (string) ( $fp['account_slug'] ?? '' ) );
+        $out['frontend_posts']['account_slug']   = '' !== $slug ? $slug : $fpd['account_slug'];
+        $out['frontend_posts']['notify_to']      = self::sanitize_email_list( (string) ( $fp['notify_to'] ?? '' ) );
+        // Default-on boxes: a key that never arrived (another tab saved) keeps its value.
+        foreach ( array( 'excerpt', 'nofollow_links', 'account_tab', 'notify_admin', 'notify_writer' ) as $key ) {
+            $out['frontend_posts'][ $key ] = array_key_exists( $key, $fp ) ? ! empty( $fp[ $key ] ) : $fpd[ $key ];
+        }
 
         $out['data_purging']['delete_settings_on_uninstall'] = ! empty( $input['data_purging']['delete_settings_on_uninstall'] );
         $out['data_purging']['auto_maintenance_enabled']     = ! empty( $input['data_purging']['auto_maintenance_enabled'] );

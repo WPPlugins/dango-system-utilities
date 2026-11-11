@@ -215,7 +215,7 @@ final class Dango_Utilities_Plugin {
      * Is the Pro tier active?
      *
      * This plugin contains no licence client and never contacts an external
-     * server. The separate "Dango System Utilities Pro" add-on answers this filter
+     * server. The separate "DANGO System Utilities Pro" add-on answers this filter
      * once it has verified its own licence. With only the free plugin
      * installed nothing hooks it, so this is always false and every Pro
      * section renders as a locked upsell.
@@ -259,6 +259,10 @@ final class Dango_Utilities_Plugin {
             'captcha' => array(
                 'file'  => 'class-dango-utilities-captcha.php',
                 'class' => 'Dango_Utilities_Captcha',
+            ),
+            'frontend_posts' => array(
+                'file'  => 'class-dango-utilities-frontend-posts.php',
+                'class' => 'Dango_Utilities_Frontend_Posts',
             ),
             'data_purging' => array(
                 'file'  => 'class-dango-utilities-data-purging.php',

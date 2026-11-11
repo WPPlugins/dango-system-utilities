@@ -4,7 +4,7 @@ Tags: woocommerce, order analytics, search analytics, security, performance
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.8.0
+Stable tag: 2.8.4
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -32,6 +32,13 @@ Works with High-Performance Order Storage and the older order tables.
 * **Search analytics.** Top searches today and over any period, searches that found nothing (missing products you could be selling), and CSV export. Admin-only: no public widgets.
 * **"Check again now"** re-runs every zero-result search against your site as it is today, so you can see which gaps you have already filled.
 * One-click import from Search Meter.
+
+= Let customers write for your blog =
+
+* **Frontend posting.** Chosen customers write blog articles in a clean form on any page, or in a "My Articles" tab in their My Account area. They never see wp-admin and only ever see and change their own articles.
+* **You stay in charge.** Nobody can write until you tick them on their profile or pick their role. Every article waits for you as Pending Review in Posts, and a change to a published article goes back for review too.
+* **Spam stays out.** A daily limit per writer, a hidden bot trap, links marked as user content, and image uploads checked on your server.
+* Matches your theme, including WooCommerce themes such as WoodMart and Flatsome, and leaves their sign-in screens alone.
 
 = Security and speed, without the guesswork =
 
@@ -91,7 +98,7 @@ The free plugin is complete on its own: nothing in it is locked, time-limited or
 
 **Search, content and tools**
 
-* **Free:** search analytics, Search Meter import, diagnostics, a cron manager, background jobs, recommended settings, settings backup and clone, maintenance mode and an email attempt log.
+* **Free:** frontend posting for chosen customers, search analytics, Search Meter import, diagnostics, a cron manager, background jobs, recommended settings, settings backup and clone, maintenance mode and an email attempt log.
 * **Pro adds:** a broken link scanner, redirects, a post cloner, WebP conversion, uptime monitoring, a health dashboard, email reports and scheduled cleanup.
 
 **Integrations**
@@ -150,8 +157,23 @@ The plugin keeps your settings unless you tick the option to delete them on unin
 5. Diagnostics: your server, PHP, database and WooCommerce settings against recommended values.
 6. Background jobs: what each scheduled job did last, when it runs next, and Run now.
 7. Free and Pro side by side.
+8. Weight-based shipping: price delivery by cart weight, for the delivery options you choose.
 
 == Changelog ==
+
+= 2.8.4 =
+* New: Frontend posting. Chosen customers write blog articles from your site, and you approve them in Posts.
+
+= 2.8.3 =
+* Admin menu now reads DANGO System Utilities.
+
+= 2.8.2 =
+* Maintenance release.
+
+= 2.8.1 =
+* Weight-based shipping: pick the delivery options it applies to from a list showing the zones that use them.
+* Weight-based shipping label uses your store currency unless you set another.
+* Password strength meter requirement is now a simple dropdown.
 
 = 2.8.0 =
 * Maintenance release: settings and Add-ons tab text updated.
