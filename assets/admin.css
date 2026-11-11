@@ -932,3 +932,48 @@
 .dango-addon-box h2 {
     margin-top: 0;
 }
+
+/* Frontend Posting → Who can write: the two ways side by side. */
+.dango-access-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+.dango-access-way { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px 20px; min-width: 0; }
+.dango-access-way-rec { background: #f0fdf4; border-color: #bbf7d0; }
+.dango-access-way h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; color: #1e293b; }
+.dango-access-way > p { margin: 0 0 10px; color: #475569; }
+.dango-access-num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #1e293b; color: #fff; font-size: 12px; font-weight: 700; flex: 0 0 auto; }
+.dango-access-steps { margin: 0 0 12px 20px; }
+.dango-access-steps li { margin-bottom: 6px; }
+.dango-access-who { background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; overflow-wrap: anywhere; }
+.dango-access-actions { margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+.dango-access-way .form-table { margin-top: 0; }
+.dango-access-way .form-table,
+.dango-access-way .form-table tbody,
+.dango-access-way .form-table tr,
+.dango-access-way .form-table th,
+.dango-access-way .form-table td { display: block; width: auto; }
+.dango-access-way .form-table th { padding: 0 0 6px; }
+.dango-access-way .form-table td { padding: 0; }
+.dango-access-note { margin: 12px 0 0; }
+
+/* One module's cards in one frame, so it is plain where its settings end. */
+.dango-module-block {
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #2271b1;
+    border-radius: 8px;
+    background: #f1f5f9;
+    padding: 4px 16px 16px;
+    margin: 20px 0 32px;
+}
+.dango-module-block > .dango-setting-card:last-child { margin-bottom: 0; }
+.dango-module-part { margin: 22px 0 10px; padding-left: 2px; }
+.dango-module-part h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #2271b1;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+.dango-module-part p { margin: 3px 0 0; font-size: 12px; color: #64748b; }
+@media (max-width: 600px) {
+    .dango-module-block { padding: 2px 8px 8px; }
+}

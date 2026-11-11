@@ -65,6 +65,7 @@ final class Dango_Utilities_Frontend_Posts {
         add_action( 'wp_ajax_dango_fp_delete', array( $this, 'ajax_delete' ) );
         add_action( 'wp_ajax_dango_fp_upload', array( $this, 'ajax_upload' ) );
         add_action( 'wp_enqueue_scripts', array( $this, 'assets' ) );
+        add_action( 'wp_footer', array( $this, 'write_button' ) );
 
         add_action( 'transition_post_status', array( $this, 'published_email' ), 10, 3 );
         add_filter( 'display_post_states', array( $this, 'post_state' ), 10, 2 );
@@ -189,7 +190,7 @@ final class Dango_Utilities_Frontend_Posts {
     /** The writer's own page: the chosen page, else the My Account tab, else the home page. */
     public function studio_url(): string {
         $page = (int) $this->opt( 'page_id' );
-        if ( $page && 'publish' === get_post_status( $page ) ) {
+        if ( $page && 'publish' === get_post_status( $page ) && self::page_shows_studio( $page ) ) {
             return (string) get_permalink( $page );
         }
         if ( class_exists( 'WooCommerce' ) && $this->opt( 'account_tab' ) ) {
@@ -309,7 +310,67 @@ final class Dango_Utilities_Frontend_Posts {
         $here = $here || ( function_exists( 'is_wc_endpoint_url' ) && $this->opt( 'account_tab' ) && is_wc_endpoint_url( $this->slug() ) );
         if ( $here ) {
             $this->enqueue();
+        } elseif ( $this->shows_write_button() ) {
+            wp_register_style( 'dango-fp-button', DANGO_UTILITIES_URL . 'assets/frontend-posts-button.css', array(), DANGO_UTILITIES_VERSION );
+            wp_enqueue_style( 'dango-fp-button' );
         }
+    }
+
+    /**
+     * Should this visitor see the "Write an article" button here? Writers only,
+     * on the blog (posts page, post archives, single posts), and only when
+     * there is somewhere for the button to lead.
+     */
+    private function shows_write_button(): bool {
+        if ( ! $this->opt( 'write_button' ) || ! is_user_logged_in() || ! $this->can_write() ) {
+            return false;
+        }
+        if ( ! ( is_home() || is_singular( 'post' ) || is_category() || is_tag() || is_author() ) ) {
+            return false;
+        }
+        return $this->has_studio();
+    }
+
+    /** Is there a page or My Account tab where the studio is drawn? */
+    public function has_studio(): bool {
+        $page = (int) $this->opt( 'page_id' );
+        if ( $page && 'publish' === get_post_status( $page ) && self::page_shows_studio( $page ) ) {
+            return true;
+        }
+        return class_exists( 'WooCommerce' ) && (bool) $this->opt( 'account_tab' );
+    }
+
+    /**
+     * Can this page actually show the studio? Not when WordPress uses it as the
+     * posts page or the front page (the page's own text is then not shown), and
+     * not when it lacks the shortcode.
+     */
+    public static function page_shows_studio( int $page_id ): bool {
+        return '' === self::page_problem( $page_id );
+    }
+
+    /**
+     * What stops a page from showing the studio: 'posts_page', 'no_shortcode'
+     * or '' when the page is fine.
+     */
+    public static function page_problem( int $page_id ): string {
+        if ( $page_id && (int) get_option( 'page_for_posts' ) === $page_id ) {
+            return 'posts_page';
+        }
+        $content = (string) get_post_field( 'post_content', $page_id );
+        if ( ! has_shortcode( $content, self::SHORTCODE ) ) {
+            return 'no_shortcode';
+        }
+        return '';
+    }
+
+    /** The floating "Write an article" button, for writers on the blog. */
+    public function write_button(): void {
+        if ( ! $this->shows_write_button() ) {
+            return;
+        }
+        $url = add_query_arg( 'dfp', 'new', $this->studio_url() );
+        echo '<a class="dfp-write-button" href="' . esc_url( $url ) . '"><span aria-hidden="true">&#9998;</span> ' . esc_html__( 'Write an article', 'dango-system-utilities' ) . '</a>';
     }
 
     /**
@@ -941,13 +1002,38 @@ final class Dango_Utilities_Frontend_Posts {
         return (int) $q->get_total();
     }
 
+    /**
+     * The first few people ticked as writers, for the settings screen.
+     *
+     * @return WP_User[]
+     */
+    public static function writers( int $limit = 8 ): array {
+        $q = new WP_User_Query(
+            array(
+                'meta_query' => self::writer_meta_query(), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+                'number'     => max( 1, $limit ),
+                'orderby'    => 'display_name',
+                'order'      => 'ASC',
+                'count_total' => false,
+            )
+        );
+        return (array) $q->get_results();
+    }
+
     /** One click from the settings: a page holding the studio, set as the writers' page. */
     public function create_page(): void {
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html__( 'You are not allowed to do this.', 'dango-system-utilities' ), 403 );
         }
         check_admin_referer( 'dango_fp_create_page' );
-        $id = wp_insert_post(
+        // Clicking twice must not make a second page: reuse a published one that already holds the form.
+        foreach ( get_pages( array( 'post_status' => 'publish' ) ) as $existing ) {
+            if ( '' === self::page_problem( (int) $existing->ID ) ) {
+                $id = (int) $existing->ID;
+                break;
+            }
+        }
+        $id = $id ?? wp_insert_post(
             array(
                 'post_title'   => __( 'Write for us', 'dango-system-utilities' ),
                 'post_content' => '<!-- wp:shortcode -->[' . self::SHORTCODE . ']<!-- /wp:shortcode -->',

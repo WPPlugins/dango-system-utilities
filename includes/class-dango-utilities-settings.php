@@ -126,6 +126,7 @@ final class Dango_Utilities_Settings {
                 'nofollow_links' => true,
                 'page_id'        => 0,
                 'account_tab'    => true,
+                'write_button'   => true,
                 'account_title'  => 'My Articles',
                 'account_slug'   => 'my-articles',
                 'notify_admin'   => true,
@@ -501,7 +502,7 @@ final class Dango_Utilities_Settings {
         $out['frontend_posts']['account_slug']   = '' !== $slug ? $slug : $fpd['account_slug'];
         $out['frontend_posts']['notify_to']      = self::sanitize_email_list( (string) ( $fp['notify_to'] ?? '' ) );
         // Default-on boxes: a key that never arrived (another tab saved) keeps its value.
-        foreach ( array( 'excerpt', 'nofollow_links', 'account_tab', 'notify_admin', 'notify_writer' ) as $key ) {
+        foreach ( array( 'excerpt', 'nofollow_links', 'account_tab', 'write_button', 'notify_admin', 'notify_writer' ) as $key ) {
             $out['frontend_posts'][ $key ] = array_key_exists( $key, $fp ) ? ! empty( $fp[ $key ] ) : $fpd[ $key ];
         }
 

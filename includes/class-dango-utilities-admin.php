@@ -1643,10 +1643,64 @@ final class Dango_Utilities_Admin {
      * about it: who, how articles are published, the form, where writers find
      * it, emails.
      */
+    /**
+     * A heading for one part of a module (inside a .dango-module-block), as
+     * opposed to group_heading(), which separates different modules.
+     */
+    private function module_part( string $title, string $description = '' ): void {
+        echo '<div class="dango-module-part">';
+        echo '<h3>' . esc_html( $title ) . '</h3>';
+        if ( '' !== $description ) {
+            echo '<p>' . esc_html( $description ) . '</p>';
+        }
+        echo '</div>';
+    }
+
+    /** Says whether the chosen writers' page can show the form, with a one-click fix. */
+    private function writer_page_status( int $page_id ): void {
+        $create = '<a class="button button-small" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=dango_fp_create_page' ), 'dango_fp_create_page' ) ) . '">' . esc_html__( 'Create a "Write for us" page', 'dango-system-utilities' ) . '</a>';
+        $level  = '';
+        $text   = '';
+        if ( ! $page_id ) {
+            $level = 'info';
+            $text  = __( 'No page chosen. Writers use the My Account tab, or create a page that holds the form:', 'dango-system-utilities' );
+        } elseif ( class_exists( 'Dango_Utilities_Frontend_Posts' ) ) {
+            $title = get_the_title( $page_id );
+            switch ( Dango_Utilities_Frontend_Posts::page_problem( $page_id ) ) {
+                case 'posts_page':
+                    $level = 'danger';
+                    /* translators: %s: page title */
+                    $text = sprintf( __( '"%s" is your blog\'s posts page (Settings → Reading). WordPress lists your posts there and never shows the page\'s own content, so the writing form cannot appear on it. Pick a page of its own, or create one. Writers reading the blog still get a "Write an article" button if it is switched on below.', 'dango-system-utilities' ), $title );
+                    break;
+                case 'no_shortcode':
+                    $level = 'warn';
+                    /* translators: 1: page title, 2: shortcode */
+                    $text = sprintf( __( '"%1$s" does not contain %2$s, so it shows no writing form. Add the shortcode to that page, or create a ready-made page:', 'dango-system-utilities' ), $title, '[dango_articles]' );
+                    break;
+            }
+        }
+        if ( '' === $level ) {
+            echo '<p class="dango-callout dango-callout-info"><span class="dango-callout-icon" aria-hidden="true">&#10003;</span><span>';
+            /* translators: %s: page title */
+            $url   = (string) get_permalink( $page_id );
+            $menus = function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ? admin_url( 'site-editor.php?path=%2Fnavigation' ) : admin_url( 'nav-menus.php' );
+            /* translators: %s: page title */
+            echo esc_html( sprintf( __( 'The writing form is on "%s". Point writers to this address, for example as a menu item:', 'dango-system-utilities' ), get_the_title( $page_id ) ) );
+            echo ' <code>' . esc_html( $url ) . '</code> <a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open it', 'dango-system-utilities' ) . '</a> &middot; <a href="' . esc_url( $menus ) . '">' . esc_html__( 'Add it to a menu', 'dango-system-utilities' ) . '</a>';
+            echo '</span></p>';
+            return;
+        }
+        echo '<p class="dango-callout dango-callout-' . esc_attr( $level ) . '"><span class="dango-callout-icon" aria-hidden="true">' . ( 'info' === $level ? '&#8505;' : '&#9888;' ) . '</span><span>' . esc_html( $text ) . ' ' . $create . '</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $create is built from escaped parts above.
+    }
+
     private function render_frontend_posting( array $s ): void {
         $f   = $s['frontend_posts'];
         $key = 'dango_utilities_settings[frontend_posts]';
         $on  = $this->settings->is_module_enabled( 'frontend_posts' );
+
+        // All of this module's cards sit in one frame, so it is plain where
+        // Frontend Posting's settings end and the next module's begin.
+        echo '<div class="dango-module-block">';
 
         $this->open_section();
         $this->module_section_header(
@@ -1658,8 +1712,57 @@ final class Dango_Utilities_Admin {
         $this->callout( __( 'Switching this on gives nobody access by itself. A customer can write only after you tick "Can write articles from the website" on their profile (or use Users → Bulk actions), or pick their role below. Editors and administrators can always use it.', 'dango-system-utilities' ), 'info' );
         $this->end_section();
 
-        $this->group_heading( __( 'Who can write', 'dango-system-utilities' ), __( 'Access is opt-in, person by person or by role.', 'dango-system-utilities' ) );
+        $this->module_part( __( 'Who can write', 'dango-system-utilities' ), __( 'Two ways to give access. Use either or both; nobody can write until you do.', 'dango-system-utilities' ) );
         $this->open_section();
+        $has_class = class_exists( 'Dango_Utilities_Frontend_Posts' );
+        $count     = $has_class ? Dango_Utilities_Frontend_Posts::writer_count() : 0;
+        $shown     = $has_class && $count ? Dango_Utilities_Frontend_Posts::writers( 8 ) : array();
+
+        echo '<div class="dango-access-ways">';
+
+        // Way 1: chosen people, no role change.
+        echo '<div class="dango-access-way dango-access-way-rec">';
+        echo '<h3><span class="dango-access-num">1</span>' . esc_html__( 'Chosen people', 'dango-system-utilities' ) . ' <span class="dango-badge-rec">' . esc_html__( 'Recommended', 'dango-system-utilities' ) . '</span></h3>';
+        echo '<p>' . esc_html__( 'Pick exactly who may write. Their role does not change: a customer stays a customer, so their orders, coupons and account work as before.', 'dango-system-utilities' ) . '</p>';
+        echo '<ol class="dango-access-steps">';
+        echo '<li>' . esc_html__( 'One person: open their profile under Users, tick "Can write articles from the website" and click Update User.', 'dango-system-utilities' ) . '</li>';
+        echo '<li>' . esc_html__( 'Several at once: tick them on the Users list, choose "Allow writing articles" under Bulk actions and click Apply.', 'dango-system-utilities' ) . '</li>';
+        echo '<li>' . esc_html__( 'To take access away, untick the box or use "Remove writing access".', 'dango-system-utilities' ) . '</li>';
+        echo '</ol>';
+
+        echo '<div class="dango-access-who">';
+        if ( $count ) {
+            /* translators: %s: number of users */
+            echo '<strong>' . esc_html( sprintf( _n( '%s person can write:', '%s people can write:', $count, 'dango-system-utilities' ), number_format_i18n( $count ) ) ) . '</strong> ';
+            $links = array();
+            foreach ( $shown as $writer ) {
+                $links[] = '<a href="' . esc_url( get_edit_user_link( $writer->ID ) ) . '">' . esc_html( $writer->display_name ) . '</a>';
+            }
+            echo wp_kses_post( implode( ', ', $links ) );
+            if ( $count > count( $shown ) ) {
+                /* translators: %s: number of further users */
+                echo ' ' . esc_html( sprintf( __( 'and %s more', 'dango-system-utilities' ), number_format_i18n( $count - count( $shown ) ) ) );
+            }
+        } else {
+            echo esc_html__( 'Nobody has been ticked yet.', 'dango-system-utilities' );
+        }
+        echo '</div>';
+
+        echo '<p class="dango-access-actions">';
+        echo '<a class="button button-primary" href="' . esc_url( admin_url( 'users.php' ) ) . '">' . esc_html__( 'Choose writers on the Users screen', 'dango-system-utilities' ) . '</a> ';
+        if ( $count ) {
+            echo '<a class="button" href="' . esc_url( admin_url( 'users.php?dango_writers=1' ) ) . '">' . esc_html__( 'See all writers', 'dango-system-utilities' ) . '</a>';
+        }
+        echo '</p>';
+        if ( ! $on ) {
+            echo '<p class="description">' . esc_html__( 'Switch the module on and save first: the profile tick and the bulk actions appear on the Users screen only while it is on.', 'dango-system-utilities' ) . '</p>';
+        }
+        echo '</div>';
+
+        // Way 2: whole roles.
+        echo '<div class="dango-access-way">';
+        echo '<h3><span class="dango-access-num">2</span>' . esc_html__( 'Whole roles', 'dango-system-utilities' ) . '</h3>';
+        echo '<p>' . esc_html__( 'Optional. Everyone with a ticked role can write, on top of the people chosen above. The list shows every role on this site, including ones added by other plugins, so a role you create for writers appears here too.', 'dango-system-utilities' ) . '</p>';
         echo '<table class="form-table"><tbody>';
         $roles = $this->role_choices();
         unset( $roles['administrator'], $roles['editor'], $roles['shop_manager'] );
@@ -1676,19 +1779,12 @@ final class Dango_Utilities_Admin {
             __( 'None: tick people on their profile', 'dango-system-utilities' )
         );
         echo '</tbody></table>';
-        $count = class_exists( 'Dango_Utilities_Frontend_Posts' ) ? Dango_Utilities_Frontend_Posts::writer_count() : 0;
-        echo '<p>';
-        /* translators: %s: number of users */
-        echo esc_html( sprintf( _n( '%s person is ticked as a writer.', '%s people are ticked as writers.', $count, 'dango-system-utilities' ), number_format_i18n( $count ) ) ) . ' ';
-        echo '<a href="' . esc_url( admin_url( 'users.php?dango_writers=1' ) ) . '">' . esc_html__( 'See them', 'dango-system-utilities' ) . '</a> &middot; ';
-        echo '<a href="' . esc_url( admin_url( 'users.php' ) ) . '">' . esc_html__( 'Add writers on the Users screen', 'dango-system-utilities' ) . '</a>';
-        if ( ! $on ) {
-            echo ' <span class="description">' . esc_html__( '(the Users screen shows these options once the module is on)', 'dango-system-utilities' ) . '</span>';
-        }
-        echo '</p>';
+        echo '</div>';
+        echo '</div>';
+        echo '<p class="description dango-access-note">' . esc_html__( 'Editors and administrators can always write, and their articles are published without review.', 'dango-system-utilities' ) . '</p>';
         $this->end_section();
 
-        $this->group_heading( __( 'Review and publishing', 'dango-system-utilities' ), __( 'Approval is WordPress\'s own: articles wait in Posts as Pending Review until someone who can publish posts publishes them.', 'dango-system-utilities' ) );
+        $this->module_part( __( 'Review and publishing', 'dango-system-utilities' ), __( 'Approval is WordPress\'s own: articles wait in Posts as Pending Review until someone who can publish posts publishes them.', 'dango-system-utilities' ) );
         $this->open_section();
         echo '<table class="form-table"><tbody>';
         $this->select_row(
@@ -1769,7 +1865,7 @@ final class Dango_Utilities_Admin {
         echo '</tbody></table>';
         $this->end_section();
 
-        $this->group_heading( __( 'The writing form', 'dango-system-utilities' ) );
+        $this->module_part( __( 'The writing form', 'dango-system-utilities' ) );
         $this->open_section();
         echo '<table class="form-table"><tbody>';
         $this->select_row(
@@ -1868,7 +1964,7 @@ final class Dango_Utilities_Admin {
         echo '</tbody></table>';
         $this->end_section();
 
-        $this->group_heading( __( 'Where writers find it', 'dango-system-utilities' ) );
+        $this->module_part( __( 'Where writers find it', 'dango-system-utilities' ) );
         $this->open_section();
         echo '<table class="form-table"><tbody>';
         $pages = array( '0' => __( '— None —', 'dango-system-utilities' ) );
@@ -1882,12 +1978,27 @@ final class Dango_Utilities_Admin {
             $pages,
             false,
             /* translators: %s: shortcode */
-            sprintf( __( 'Any page holding the shortcode %s. Links in emails and after saving lead here.', 'dango-system-utilities' ), '[dango_articles]' ),
+            sprintf( __( 'The page that shows the writing form: any page containing %s, but not the page that lists your blog posts. Links in emails and the "Write an article" button lead here.', 'dango-system-utilities' ), '[dango_articles]' ),
             __( 'The page where writers see their articles and write new ones.', 'dango-system-utilities' ),
             __( 'A page of its own can be linked from your menu, footer or emails.', 'dango-system-utilities' ),
             __( 'Without a page and without the My Account tab, writers have nowhere to go.', 'dango-system-utilities' ),
             '',
             __( 'A page, or the My Account tab on a store', 'dango-system-utilities' )
+        );
+        echo '</tbody></table>';
+        $this->writer_page_status( (int) $f['page_id'] );
+        echo '<table class="form-table"><tbody>';
+        $this->checkbox_row(
+            $key . '[write_button]',
+            __( 'Show writers a "Write an article" button', 'dango-system-utilities' ),
+            (bool) $f['write_button'],
+            false,
+            __( 'A floating button on your blog: the posts page, categories, tags and each article. Only signed-in writers see it.', 'dango-system-utilities' ),
+            __( 'Writers who are reading your blog get one click to the writing form.', 'dango-system-utilities' ),
+            __( 'Writers find the form without knowing where it lives.', 'dango-system-utilities' ),
+            __( 'It sits over the corner of the page; a theme with its own floating buttons there may overlap it.', 'dango-system-utilities' ),
+            __( 'Enabled', 'dango-system-utilities' ),
+            __( 'Enabled', 'dango-system-utilities' )
         );
         if ( class_exists( 'WooCommerce' ) ) {
             $this->checkbox_row(
@@ -1908,7 +2019,7 @@ final class Dango_Utilities_Admin {
         echo '</tbody></table>';
         $this->end_section();
 
-        $this->group_heading( __( 'Emails', 'dango-system-utilities' ) );
+        $this->module_part( __( 'Emails', 'dango-system-utilities' ) );
         $this->open_section();
         echo '<table class="form-table"><tbody>';
         $this->checkbox_row(
@@ -1938,6 +2049,7 @@ final class Dango_Utilities_Admin {
         );
         echo '</tbody></table>';
         $this->end_section();
+        echo '</div>';
     }
 
     private function render_tab_content( array $s ): void {

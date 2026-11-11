@@ -4,7 +4,7 @@ Tags: woocommerce, order analytics, search analytics, security, performance
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.8.7
+Stable tag: 2.8.8
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -160,6 +160,12 @@ The plugin keeps your settings unless you tick the option to delete them on unin
 8. Weight-based shipping: price delivery by cart weight, for the delivery options you choose.
 
 == Changelog ==
+
+= 2.8.8 =
+* Frontend posting: "Who can write" now shows both ways to give access, with the people who can write listed.
+* Frontend posting: new "Write an article" button for writers on the blog.
+* Frontend posting: a warning when the chosen writers' page cannot show the form.
+* Frontend posting settings are framed together on the Content tab.
 
 = 2.8.7 =
 * Frontend posting settings are now on the Content tab.

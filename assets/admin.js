@@ -60,10 +60,14 @@
 
                 if (!q) {
                     $cards.show();
-                    $('.form-table tr, .dango-setting-subgroup, .dango-group-heading').show();
+                    $('.form-table tr, .dango-setting-subgroup, .dango-group-heading, .dango-module-part, .dango-module-block').show();
                     $empty.hide();
                     return;
                 }
+
+                // Frames hidden by the previous search are shown again first, or
+                // their cards could never count as visible below.
+                $('.dango-module-block').show();
 
                 $cards.each(function () {
                     var $card = $(this);
@@ -94,6 +98,17 @@
                     var $heading = $(this);
                     var visible = $heading.nextUntil('.dango-group-heading', '.dango-setting-card:visible').length;
                     $heading.toggle(visible > 0);
+                });
+
+                // The same for a part heading inside a module, and for the
+                // module's frame itself.
+                $('.dango-module-part').each(function () {
+                    var $part = $(this);
+                    $part.toggle($part.nextUntil('.dango-module-part', '.dango-setting-card:visible').length > 0);
+                });
+                $('.dango-module-block').each(function () {
+                    var $block = $(this);
+                    $block.toggle($block.children('.dango-setting-card:visible').length > 0);
                 });
 
                 var noMatch = (window.dangoUtilities && dangoUtilities.i18n.noSearch) || 'Nothing on this tab matches \u201c%s\u201d.';
