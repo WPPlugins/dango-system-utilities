@@ -962,7 +962,7 @@ final class Dango_Utilities_Frontend_Posts {
             $all['frontend_posts']['page_id'] = (int) $id;
             update_option( DANGO_UTILITIES_OPTION, $all, false );
         }
-        wp_safe_redirect( add_query_arg( array( 'page' => 'dango-utilities', 'tab' => 'writing', 'updated' => 1 ), admin_url( 'admin.php' ) ) );
+        wp_safe_redirect( add_query_arg( array( 'page' => 'dango-utilities', 'tab' => 'content', 'updated' => 1 ), admin_url( 'admin.php' ) ) );
         exit;
     }
 }

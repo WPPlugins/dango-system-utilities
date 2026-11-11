@@ -356,7 +356,11 @@ final class Dango_Utilities_Admin {
         // Read-only navigation state (which admin tab to display). No action is
         // taken on it, so no nonce applies.
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        return isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'overview';
+        $tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'overview';
+
+        // Frontend Posting had a tab of its own in 2.8.4; it now lives on
+        // Content. Old bookmarks and links land there.
+        return 'writing' === $tab ? 'content' : $tab;
     }
 
     protected function tabs(): array {
@@ -365,7 +369,6 @@ final class Dango_Utilities_Admin {
             'performance' => __( 'Performance', 'dango-system-utilities' ),
             'security'    => __( 'Security', 'dango-system-utilities' ),
             'content'     => __( 'Content', 'dango-system-utilities' ),
-            'writing'     => __( 'Frontend Posting', 'dango-system-utilities' ),
         ];
 
         // Every media setting belongs to an add-on module, so the tab only
@@ -508,9 +511,6 @@ final class Dango_Utilities_Admin {
                 break;
             case 'content':
                 $this->render_tab_content( $s );
-                break;
-            case 'writing':
-                $this->render_tab_writing( $s );
                 break;
             case 'media':
                 $this->render_tab_media( $s );
@@ -1639,10 +1639,11 @@ final class Dango_Utilities_Admin {
 
     /**
      * Frontend posting: chosen customers write blog articles from the site.
-     * One module, one tab of its own, grouped the way an owner thinks about it:
-     * who, how articles are published, the form, where writers find it, emails.
+     * The first cards on the Content tab, grouped the way an owner thinks
+     * about it: who, how articles are published, the form, where writers find
+     * it, emails.
      */
-    private function render_tab_writing( array $s ): void {
+    private function render_frontend_posting( array $s ): void {
         $f   = $s['frontend_posts'];
         $key = 'dango_utilities_settings[frontend_posts]';
         $on  = $this->settings->is_module_enabled( 'frontend_posts' );
@@ -1941,6 +1942,8 @@ final class Dango_Utilities_Admin {
 
     private function render_tab_content( array $s ): void {
         $this->settings_search( $s );
+
+        $this->render_frontend_posting( $s );
 
         $p = $s['pro_settings'];
 
@@ -3056,20 +3059,6 @@ final class Dango_Utilities_Admin {
 
     private function render_tab_operational( string $tab ): void {
         switch ( $tab ) {
-            case 'writing':
-                if ( $this->settings->is_module_enabled( 'frontend_posts' ) ) {
-                    $pending = (int) ( wp_count_posts( 'post' )->pending ?? 0 );
-                    echo '<div class="dango-card dango-wide" style="margin-top: 20px;"><h3>' . esc_html__( 'Getting started', 'dango-system-utilities' ) . '</h3><ol>';
-                    echo '<li>' . esc_html__( 'Give writers a place: create a page below, or use the My Account tab.', 'dango-system-utilities' ) . '</li>';
-                    echo '<li>' . esc_html__( 'Choose who writes: on Users, tick people with Bulk actions → "Allow writing articles", or tick a role above.', 'dango-system-utilities' ) . '</li>';
-                    echo '<li>' . esc_html__( 'Approve articles in Posts → Pending.', 'dango-system-utilities' ) . '</li></ol><p>';
-                    echo '<a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=dango_fp_create_page' ), 'dango_fp_create_page' ) ) . '">' . esc_html__( 'Create a "Write for us" page', 'dango-system-utilities' ) . '</a> ';
-                    /* translators: %s: number of articles */
-                    echo '<a class="button" href="' . esc_url( admin_url( 'edit.php?post_status=pending&post_type=post' ) ) . '">' . esc_html( sprintf( _n( '%s article waiting for review', '%s articles waiting for review', $pending, 'dango-system-utilities' ), number_format_i18n( $pending ) ) ) . '</a>';
-                    echo '</p></div>';
-                }
-                break;
-
             case 'performance':
                 if ( isset( $this->modules['pro_slow_query_log'] ) && method_exists( $this->modules['pro_slow_query_log'], 'render_admin' ) ) {
                     echo '<hr style="margin: 28px 0;">';
@@ -3109,6 +3098,17 @@ final class Dango_Utilities_Admin {
                 break;
 
             case 'content':
+                if ( $this->settings->is_module_enabled( 'frontend_posts' ) ) {
+                    $pending = (int) ( wp_count_posts( 'post' )->pending ?? 0 );
+                    echo '<div class="dango-card dango-wide" style="margin-top: 20px;"><h3>' . esc_html__( 'Getting started', 'dango-system-utilities' ) . '</h3><ol>';
+                    echo '<li>' . esc_html__( 'Give writers a place: create a page below, or use the My Account tab.', 'dango-system-utilities' ) . '</li>';
+                    echo '<li>' . esc_html__( 'Choose who writes: on Users, tick people with Bulk actions → "Allow writing articles", or tick a role above.', 'dango-system-utilities' ) . '</li>';
+                    echo '<li>' . esc_html__( 'Approve articles in Posts → Pending.', 'dango-system-utilities' ) . '</li></ol><p>';
+                    echo '<a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=dango_fp_create_page' ), 'dango_fp_create_page' ) ) . '">' . esc_html__( 'Create a "Write for us" page', 'dango-system-utilities' ) . '</a> ';
+                    /* translators: %s: number of articles */
+                    echo '<a class="button" href="' . esc_url( admin_url( 'edit.php?post_status=pending&post_type=post' ) ) . '">' . esc_html( sprintf( _n( '%s article waiting for review', '%s articles waiting for review', $pending, 'dango-system-utilities' ), number_format_i18n( $pending ) ) ) . '</a>';
+                    echo '</p></div>';
+                }
                 if ( isset( $this->modules['pro_redirect_manager'] ) && method_exists( $this->modules['pro_redirect_manager'], 'render_admin' ) ) {
                     echo '<hr style="margin: 28px 0;">';
                     echo '<h3>' . esc_html__( 'Redirect Rules', 'dango-system-utilities' ) . '</h3>';
