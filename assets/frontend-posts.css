@@ -509,6 +509,12 @@
 }
 .dfp-badge-draft .dfp-badge-dot { background: var(--dfp-draft); }
 
+.dfp-badge-changes {
+    background: var(--dfp-primary-light);
+    color: #1e40af;
+}
+.dfp-badge-changes .dfp-badge-dot { background: var(--dfp-primary); }
+
 .dfp-date-text {
     font-size: 13.5px;
     color: var(--dfp-text-muted);

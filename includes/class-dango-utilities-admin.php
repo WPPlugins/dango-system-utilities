@@ -2047,6 +2047,18 @@ final class Dango_Utilities_Admin {
             '',
             __( 'Enabled', 'dango-system-utilities' )
         );
+        $this->checkbox_row(
+            $key . '[notify_sent_back]',
+            __( 'Email the writer when you send an article back for changes', 'dango-system-utilities' ),
+            (bool) $f['notify_sent_back'],
+            false,
+            __( 'Sent when you switch a website article from Pending or Published to Draft. Moving it to the bin still sends nothing. Their articles list marks it "Needs a few changes" either way.', 'dango-system-utilities' ),
+            __( 'A friendly email asking the writer to edit the article and send it again, with a link to it.', 'dango-system-utilities' ),
+            __( 'Writers know what happened instead of finding a draft they did not expect.', 'dango-system-utilities' ),
+            __( 'The email cannot say what to change: tell them separately if it is not obvious.', 'dango-system-utilities' ),
+            '',
+            __( 'Enabled', 'dango-system-utilities' )
+        );
         echo '</tbody></table>';
         $this->end_section();
         echo '</div>';

@@ -25,6 +25,7 @@ final class Dango_Utilities_Frontend_Posts {
     const CAP        = 'dango_write_articles';
     const SOURCE     = '_dango_fp_source';   // 1 on every article created from the website
     const TEMP       = '_dango_fp_upload';   // time: uploaded for a form, not attached to an article yet
+    const SENT_BACK  = '_dango_fp_sent_back'; // time: a reviewer moved it back to Draft; cleared when it leaves Draft
     const NONCE      = 'dango_fp';
     const SHORTCODE  = 'dango_articles';
     const FLUSH_FLAG = 'dango_utilities_fp_flush';
@@ -68,6 +69,7 @@ final class Dango_Utilities_Frontend_Posts {
         add_action( 'wp_footer', array( $this, 'write_button' ) );
 
         add_action( 'transition_post_status', array( $this, 'published_email' ), 10, 3 );
+        add_action( 'transition_post_status', array( $this, 'sent_back' ), 10, 3 );
         add_filter( 'display_post_states', array( $this, 'post_state' ), 10, 2 );
         add_action( 'dango_utilities_weekly_maintenance_run', array( __CLASS__, 'prune_uploads' ) );
 
@@ -817,6 +819,9 @@ final class Dango_Utilities_Frontend_Posts {
             : sprintf( __( '%s sent a new article for review.', 'dango-system-utilities' ), $by ? $by->display_name : '' );
         $body = '<p>' . esc_html( $lead ) . '</p><p><strong>' . esc_html( $post->post_title ) . '</strong></p>'
             . '<p>' . esc_html__( 'To publish it, open it in Posts and press Publish. To turn it down, move it to the bin.', 'dango-system-utilities' ) . '</p>'
+            . ( $this->opt( 'notify_sent_back' )
+                ? '<p>' . esc_html__( 'To ask for changes, switch it to Draft: the writer gets a friendly email asking them to edit it and send it again.', 'dango-system-utilities' ) . '</p>'
+                : '' )
             . '<p><a href="' . esc_url( admin_url( 'post.php?post=' . $post->ID . '&action=edit' ) ) . '">' . esc_html__( 'Review the article', 'dango-system-utilities' ) . '</a></p>';
         $this->mail( $to, $subject, __( 'An article is waiting for review', 'dango-system-utilities' ), $body );
     }
@@ -842,6 +847,53 @@ final class Dango_Utilities_Frontend_Posts {
             . '<p>' . esc_html( sprintf( __( 'Your article "%s" was approved and is now live.', 'dango-system-utilities' ), $post->post_title ) ) . '</p>'
             . '<p><a href="' . esc_url( get_permalink( $post ) ) . '">' . esc_html__( 'Read it on the site', 'dango-system-utilities' ) . '</a></p>';
         $this->mail( $user->user_email, $subject, __( 'Your article is live', 'dango-system-utilities' ), $body );
+    }
+
+    /**
+     * A reviewer moved a website article back to Draft: mark it and ask the writer,
+     * kindly, for changes. Runs only on a status change; trashing is untouched.
+     */
+    public function sent_back( $new, $old, $post ): void {
+        if ( ! $post instanceof WP_Post || 'post' !== $post->post_type || $new === $old ) {
+            return;
+        }
+        if ( 'draft' !== $new ) {
+            if ( 'draft' === $old && get_post_meta( $post->ID, self::SENT_BACK, true ) ) {
+                delete_post_meta( $post->ID, self::SENT_BACK ); // Sent again, or published: no longer "needs changes".
+            }
+            return;
+        }
+        if ( ! in_array( $old, array( 'pending', 'publish' ), true ) || ! get_post_meta( $post->ID, self::SOURCE, true ) ) {
+            return;
+        }
+        $me = get_current_user_id();
+        if ( ! $me || (int) $post->post_author === $me ) {
+            return; // The writer saving their own draft, or no person behind the change (cron, a script).
+        }
+        update_post_meta( $post->ID, self::SENT_BACK, time() );
+        if ( ! $this->opt( 'notify_sent_back' ) ) {
+            return;
+        }
+        $user = get_userdata( (int) $post->post_author );
+        if ( ! $user || ! is_email( $user->user_email ) ) {
+            return;
+        }
+        $site  = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
+        $title = '' !== $post->post_title ? $post->post_title : __( '(no title)', 'dango-system-utilities' );
+        $link  = $this->has_studio()
+            ? add_query_arg( array( 'dfp' => 'edit', 'article' => $post->ID ), $this->studio_url() )
+            : $this->studio_url();
+        /* translators: %s: article title */
+        $subject = sprintf( __( 'A few changes before "%s" goes live', 'dango-system-utilities' ), $title );
+        /* translators: %s: name */
+        $body = '<p>' . esc_html( sprintf( __( 'Hi %s,', 'dango-system-utilities' ), $user->display_name ) ) . '</p>'
+            /* translators: %s: article title */
+            . '<p>' . esc_html( sprintf( __( 'Thank you for writing "%s". Our editors have read it and would like a few changes before it is published.', 'dango-system-utilities' ), $title ) ) . '</p>'
+            . '<p>' . esc_html__( 'It is saved as a draft in your articles, so nothing is lost. Open it, make your edits, and send it to us again when you are ready.', 'dango-system-utilities' ) . '</p>'
+            . '<p><a href="' . esc_url( $link ) . '">' . esc_html__( 'Edit your article', 'dango-system-utilities' ) . '</a></p>'
+            /* translators: %s: site name */
+            . '<p>' . esc_html( sprintf( __( 'Thanks again for writing for %s.', 'dango-system-utilities' ), $site ) ) . '</p>';
+        $this->mail( $user->user_email, $subject, __( 'A few changes, please', 'dango-system-utilities' ), $body );
     }
 
     /** HTML mail; in the store's own email template when WooCommerce is there. */

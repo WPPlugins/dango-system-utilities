@@ -110,6 +110,9 @@ $dango_fp_labels = array(
             $dango_fp_query->the_post();
             $dango_fp_post  = get_post();
             $dango_fp_label = $dango_fp_labels[ $dango_fp_post->post_status ] ?? $dango_fp_labels['draft'];
+            if ( 'draft' === $dango_fp_post->post_status && get_post_meta( $dango_fp_post->ID, Dango_Utilities_Frontend_Posts::SENT_BACK, true ) ) {
+                $dango_fp_label = array( __( 'Needs a few changes', 'dango-system-utilities' ), 'changes' );
+            }
             $dango_fp_thumb = get_the_post_thumbnail_url( $dango_fp_post, 'thumbnail' );
             $dango_fp_cats  = get_the_category( $dango_fp_post->ID );
             ?>
