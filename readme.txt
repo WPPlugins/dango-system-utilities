@@ -4,7 +4,7 @@ Tags: woocommerce, order analytics, search analytics, security, performance
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.8.9
+Stable tag: 2.8.11
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -160,6 +160,12 @@ The plugin keeps your settings unless you tick the option to delete them on unin
 8. Weight-based shipping: price delivery by cart weight, for the delivery options you choose.
 
 == Changelog ==
+
+= 2.8.11 =
+* Maintenance release; no changes to features.
+
+= 2.8.10 =
+* Maintenance release; no changes to features.
 
 = 2.8.9 =
 * Frontend posting: moving an article back to Draft now emails the writer a friendly request for changes.

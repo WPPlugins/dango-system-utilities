@@ -4429,7 +4429,7 @@ final class Dango_Utilities_Admin {
                 array( __( 'Top customer cities, gateway performance, peak-hour heatmap, CSV export', 'dango-system-utilities' ), false ),
                 array( __( 'Tax-year sales summary: sales, refunds, discounts, delivery charges, tax and payment methods for a financial year, with CSV', 'dango-system-utilities' ), false ),
                 array( __( 'Advance payment on cash-on-delivery orders: the customer pays part online before dispatch, for every order or only riskier ones', 'dango-system-utilities' ), false ),
-                array( __( 'Order calls: a phone-verification queue for cash-on-delivery orders, shared by your team, with call agents who see only the queue, and follow-up calls when a courier cannot deliver', 'dango-system-utilities' ), false ),
+                array( __( 'Order calls: a phone-verification queue for cash-on-delivery orders, shared by your team, with call agents who see only the queue', 'dango-system-utilities' ), false ),
                 array( __( 'Call results on the orders list and on each order: confirmed, no answer, call back, rejected, who called and when, with one-tap call and WhatsApp buttons', 'dango-system-utilities' ), false ),
                 array( __( 'Order calls screen: items, delivery address and payment status on every call, and a manager approves cancelling orders nobody could reach', 'dango-system-utilities' ), false ),
                 array( __( 'Abandoned cart recovery emails', 'dango-system-utilities' ), false ),
