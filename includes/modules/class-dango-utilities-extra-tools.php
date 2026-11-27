@@ -20,6 +20,12 @@ final class Dango_Utilities_Extra_Tools {
             add_action( 'wp_login_failed', array( $this, 'failed_login_alert' ) );
         }
 
+        if ( ! empty( $extra['admin_alerts_enabled'] ) ) {
+            add_action( 'set_user_role', array( $this, 'alert_role_set' ), 10, 3 );
+            add_action( 'add_user_role', array( $this, 'alert_role_added' ), 10, 2 );
+            add_action( 'wp_login', array( $this, 'alert_admin_login' ), 10, 2 );
+        }
+
         if ( ! empty( $extra['maintenance_mode_enabled'] ) ) {
             add_action( 'template_redirect', array( $this, 'maintenance_mode' ), 0 );
         }
@@ -150,6 +156,131 @@ final class Dango_Utilities_Extra_Tools {
                 __( 'DANGO System Utilities: failed login alert', 'dango-system-utilities' ),
                 sprintf( "Three failed login attempts were detected.\n\nUsername: %s\nIP: %s\nSite: %s", $username, $ip, home_url() )
             );
+        }
+    }
+
+    /** Most addresses remembered per administrator for the new-address alert. */
+    const KNOWN_ADDRESSES = 10;
+
+    /** User meta: hashes of the addresses an administrator has signed in from. */
+    const KNOWN_ADDRESSES_META = 'dango_utilities_known_ips';
+
+    /**
+     * Someone was given the administrator role (set_user_role: the role was
+     * replaced, which is also how a new user is created).
+     *
+     * @param int      $user_id   User.
+     * @param string   $role      New role.
+     * @param string[] $old_roles Roles before.
+     */
+    public function alert_role_set( $user_id, $role, $old_roles = array() ): void {
+        if ( 'administrator' !== $role || in_array( 'administrator', (array) $old_roles, true ) ) {
+            return;
+        }
+        $this->send_new_admin_alert( (int) $user_id, empty( $old_roles ) );
+    }
+
+    /**
+     * The administrator role was added next to another one.
+     *
+     * @param int    $user_id User.
+     * @param string $role    Added role.
+     */
+    public function alert_role_added( $user_id, $role ): void {
+        if ( 'administrator' !== $role ) {
+            return;
+        }
+        $this->send_new_admin_alert( (int) $user_id, false );
+    }
+
+    private function send_new_admin_alert( int $user_id, bool $new_account ): void {
+        // One email per user per request: creating a user fires set_user_role,
+        // and a plugin may add the role a second way in the same request.
+        static $sent = array();
+        if ( isset( $sent[ $user_id ] ) ) {
+            return;
+        }
+        $sent[ $user_id ] = true;
+
+        $user = get_userdata( $user_id );
+        if ( ! $user ) {
+            return;
+        }
+        // A role may be set more than once while an account is created, so
+        // "new" is judged by when it was registered, not by its old roles.
+        $new_account = $new_account || ( time() - (int) strtotime( $user->user_registered . ' UTC' ) ) < 120;
+        $actor = wp_get_current_user();
+        $by    = $actor && $actor->exists() ? $actor->user_login : __( 'no one signed in (a script, a plugin or the command line)', 'dango-system-utilities' );
+
+        $this->send_alert(
+            /* translators: %s: site name */
+            sprintf( __( '[%s] A new administrator', 'dango-system-utilities' ), wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ),
+            sprintf(
+                /* translators: 1: username, 2: email, 3: who made the change, 4: what happened, 5: users screen */
+                __( "%4\$s\n\nUser: %1\$s (%2\$s)\nDone by: %3\$s\n\nIf you did not expect this, check the account now: %5\$s", 'dango-system-utilities' ),
+                $user->user_login,
+                $user->user_email,
+                $by,
+                $new_account ? __( 'A new account was created with the administrator role.', 'dango-system-utilities' ) : __( 'An existing account was given the administrator role.', 'dango-system-utilities' ),
+                admin_url( 'user-edit.php?user_id=' . $user_id )
+            )
+        );
+    }
+
+    /**
+     * An administrator signed in from an address this site has not seen for
+     * them. The first sign-in after switching this on only learns the address.
+     * Addresses are stored as salted hashes, never in plain text.
+     *
+     * @param string  $login Username.
+     * @param WP_User $user  User.
+     */
+    public function alert_admin_login( $login, $user ): void {
+        if ( ! $user instanceof WP_User || ! in_array( 'administrator', (array) $user->roles, true ) ) {
+            return;
+        }
+        $ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+        if ( '' === $ip ) {
+            return;
+        }
+        $hash  = wp_hash( 'dango-ip|' . $ip );
+        $known = get_user_meta( $user->ID, self::KNOWN_ADDRESSES_META, true );
+        $known = is_array( $known ) ? $known : array();
+        $first = empty( $known );
+        $seen  = in_array( $hash, $known, true );
+
+        $known = array_values( array_diff( $known, array( $hash ) ) );
+        $known[] = $hash;
+        $known   = array_slice( $known, -self::KNOWN_ADDRESSES );
+        update_user_meta( $user->ID, self::KNOWN_ADDRESSES_META, $known );
+
+        if ( $seen || $first ) {
+            return;
+        }
+
+        $agent = sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ?? '' ) );
+        $this->send_alert(
+            /* translators: %s: site name */
+            sprintf( __( '[%s] Administrator signed in from a new address', 'dango-system-utilities' ), wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ),
+            sprintf(
+                /* translators: 1: username, 2: IP address, 3: browser, 4: time, 5: profile screen */
+                __( "The administrator %1\$s signed in from an address not seen for this account before.\n\nAddress: %2\$s\nBrowser: %3\$s\nTime: %4\$s\n\nIf this was not you, change the password and sign out everywhere: %5\$s", 'dango-system-utilities' ),
+                $login,
+                $ip,
+                '' !== $agent ? $agent : '-',
+                wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ),
+                admin_url( 'profile.php' )
+            )
+        );
+    }
+
+    private function send_alert( string $subject, string $body ): void {
+        $email = (string) $this->settings->get( 'extra_tools', 'failed_login_alert_email', get_option( 'admin_email' ) );
+        if ( ! is_email( $email ) ) {
+            $email = (string) get_option( 'admin_email' );
+        }
+        if ( is_email( $email ) ) {
+            wp_mail( $email, $subject, $body );
         }
     }
 

@@ -3,7 +3,7 @@
  * Plugin Name: DANGO System Utilities
  * Plugin URI:  https://solutions.dango.pk/software/dango-utilities
  * Description: Unified admin, diagnostics, WooCommerce, cron, search analytics, CAPTCHA, and plugin-only data utilities by DANGO.
- * Version:     2.8.11
+ * Version:     2.9.0
  * Author:      DANGO
  * Author URI:  https://solutions.dango.pk
  * Text Domain: dango-system-utilities
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DANGO_UTILITIES_VERSION', '2.8.11' );
+define( 'DANGO_UTILITIES_VERSION', '2.9.0' );
 define( 'DANGO_UTILITIES_FILE', __FILE__ );
 define( 'DANGO_UTILITIES_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DANGO_UTILITIES_URL', plugin_dir_url( __FILE__ ) );

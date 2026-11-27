@@ -41,6 +41,9 @@ foreach ( get_users( array( 'capability' => 'dango_write_articles', 'fields' => 
     $dango_writer->remove_cap( 'dango_write_articles' );
 }
 
+// Administrator alerts: remembered sign-in addresses (hashed).
+delete_metadata( 'user', 0, 'dango_utilities_known_ips', '', true );
+
 // ---- Transients ----
 // Named ones first, then a prefix sweep for the hash-keyed analytics caches
 // which cannot be addressed by name. Both the value row and its separate

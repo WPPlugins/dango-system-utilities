@@ -102,6 +102,7 @@ final class Dango_Utilities_Settings {
                 'dashboard_widget_enabled' => false,
                 'view_capability'          => 'manage_options',
                 'ignore_admin_searches'    => true,
+                'ignore_roles'             => '',
                 'ignore_bots'              => true,
                 'verbose_details'          => false,
                 'filter_words'             => '',
@@ -144,6 +145,7 @@ final class Dango_Utilities_Settings {
                 'admin_notice_scope'           => 'dango',
                 'admin_notice_selectors'       => '',
                 'login_security_enabled'       => false,
+                'admin_alerts_enabled'         => false,
                 'failed_login_alert_email'     => get_option( 'admin_email' ),
                 'maintenance_mode_enabled'     => false,
                 'maintenance_message'          => 'This site is temporarily under maintenance. Please check back soon.',
@@ -251,6 +253,7 @@ final class Dango_Utilities_Settings {
                 'cleanup_orphaned_meta'       => true,
                 'cleanup_old_transients'      => true,
                 'cleanup_spam_comments'       => true,
+                'cleanup_optimize_tables'     => false,
                 'cleanup_revisions_days'      => 30,
                 // Uptime
                 'uptime_alert_email'          => '',
@@ -264,6 +267,9 @@ final class Dango_Utilities_Settings {
                 // Link Scanner
                 'link_scanner_schedule'       => 'weekly',
                 'link_scanner_internal'       => true,
+                'link_scanner_alert_min'      => 1,
+                'link_scanner_alert_email'    => '',
+                'link_scanner_alert_telegram' => false,
                 // Email Log Pro
                 'email_log_backup_smtp_host'  => '',
                 'email_log_backup_smtp_port'  => 587,
@@ -474,6 +480,7 @@ final class Dango_Utilities_Settings {
         $out['search_analytics']['dashboard_widget_enabled'] = ! empty( $search['dashboard_widget_enabled'] );
         $out['search_analytics']['view_capability']          = sanitize_key( $search['view_capability'] ?? 'manage_options' );
         $out['search_analytics']['ignore_admin_searches']    = ! empty( $search['ignore_admin_searches'] );
+        $out['search_analytics']['ignore_roles']             = self::sanitize_key_list( $search['ignore_roles'] ?? '' );
         $out['search_analytics']['ignore_bots']              = ! empty( $search['ignore_bots'] );
         $out['search_analytics']['verbose_details']          = ! empty( $search['verbose_details'] );
         $out['search_analytics']['filter_words']             = sanitize_textarea_field( $search['filter_words'] ?? '' );
@@ -512,7 +519,7 @@ final class Dango_Utilities_Settings {
         $out['data_purging']['pro_log_retention_days']       = max( 1, absint( $input['data_purging']['pro_log_retention_days'] ?? 90 ) );
 
         $extra = $input['extra_tools'] ?? array();
-        foreach ( array( 'admin_notice_manager_enabled', 'login_security_enabled', 'maintenance_mode_enabled', 'inventory_export_enabled', 'safe_headers_enabled', 'email_log_enabled' ) as $key ) {
+        foreach ( array( 'admin_notice_manager_enabled', 'login_security_enabled', 'admin_alerts_enabled', 'maintenance_mode_enabled', 'inventory_export_enabled', 'safe_headers_enabled', 'email_log_enabled' ) as $key ) {
             $out['extra_tools'][ $key ] = ! empty( $extra[ $key ] );
         }
         $out['extra_tools']['admin_notice_scope']       = sanitize_key( $extra['admin_notice_scope'] ?? 'dango' );
@@ -653,6 +660,7 @@ final class Dango_Utilities_Settings {
         $out['pro_settings']['cleanup_orphaned_meta']  = ! empty( $pro['cleanup_orphaned_meta'] );
         $out['pro_settings']['cleanup_old_transients'] = ! empty( $pro['cleanup_old_transients'] );
         $out['pro_settings']['cleanup_spam_comments']  = ! empty( $pro['cleanup_spam_comments'] );
+        $out['pro_settings']['cleanup_optimize_tables'] = ! empty( $pro['cleanup_optimize_tables'] );
         $out['pro_settings']['cleanup_revisions_days'] = max( 1, absint( $pro['cleanup_revisions_days'] ?? 30 ) );
 
         // Uptime
@@ -671,6 +679,9 @@ final class Dango_Utilities_Settings {
         $out['pro_settings']['link_scanner_schedule'] = in_array( $pro['link_scanner_schedule'] ?? 'weekly', array( 'daily', 'twicedaily', 'weekly' ), true )
             ? $pro['link_scanner_schedule'] : 'weekly';
         $out['pro_settings']['link_scanner_internal'] = ! empty( $pro['link_scanner_internal'] );
+        $out['pro_settings']['link_scanner_alert_min']      = min( 10000, absint( $pro['link_scanner_alert_min'] ?? 1 ) );
+        $out['pro_settings']['link_scanner_alert_email']    = sanitize_email( $pro['link_scanner_alert_email'] ?? '' );
+        $out['pro_settings']['link_scanner_alert_telegram'] = ! empty( $pro['link_scanner_alert_telegram'] );
 
         // Email Log Pro
         $out['pro_settings']['email_log_backup_smtp_host']   = sanitize_text_field( $pro['email_log_backup_smtp_host'] ?? '' );
@@ -740,7 +751,7 @@ final class Dango_Utilities_Settings {
 
     public function has_any_extra_tool_enabled(): bool {
         $extra = $this->section( 'extra_tools' );
-        foreach ( array( 'admin_notice_manager_enabled', 'login_security_enabled', 'maintenance_mode_enabled', 'inventory_export_enabled', 'safe_headers_enabled', 'email_log_enabled' ) as $key ) {
+        foreach ( array( 'admin_notice_manager_enabled', 'login_security_enabled', 'admin_alerts_enabled', 'maintenance_mode_enabled', 'inventory_export_enabled', 'safe_headers_enabled', 'email_log_enabled' ) as $key ) {
             if ( ! empty( $extra[ $key ] ) ) {
                 return true;
             }

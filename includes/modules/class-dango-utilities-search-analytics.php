@@ -52,6 +52,10 @@ final class Dango_Utilities_Search_Analytics {
     private function window_where( int $days ): string {
         global $wpdb;
 
+        if ( null !== $this->range ) {
+            return $wpdb->prepare( 'WHERE search_date BETWEEN %s AND %s', $this->range[0], $this->range[1] );
+        }
+
         if ( $days < 0 ) {
             return '';
         }
@@ -61,6 +65,45 @@ final class Dango_Utilities_Search_Analytics {
         }
 
         return $wpdb->prepare( 'WHERE search_date >= %s', self::site_date( $days - 1 ) );
+    }
+
+    /** A chosen date range (from, to as Y-m-d), or null for the fixed windows. */
+    private $range = null;
+
+    /**
+     * Read a custom date range from the request (period=custom&from=&to=).
+     * Sets $this->range and returns true when both dates are valid; a range
+     * given backwards is turned round.
+     */
+    private function read_range(): bool {
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only report filter.
+        $from = isset( $_GET['from'] ) ? sanitize_text_field( wp_unslash( $_GET['from'] ) ) : '';
+        $to   = isset( $_GET['to'] ) ? sanitize_text_field( wp_unslash( $_GET['to'] ) ) : '';
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+        $ok = static function ( string $d ): bool {
+            $dt = DateTime::createFromFormat( '!Y-m-d', $d );
+            return $dt && $dt->format( 'Y-m-d' ) === $d;
+        };
+        if ( ! $ok( $from ) || ! $ok( $to ) ) {
+            return false;
+        }
+        $this->range = $from <= $to ? array( $from, $to ) : array( $to, $from );
+        return true;
+    }
+
+    /**
+     * Searches by these people are not counted: administrators (when that
+     * switch is on) and anyone holding a role ticked under "Also ignore".
+     */
+    private function is_ignored_visitor(): bool {
+        if ( $this->settings->get( 'search_analytics', 'ignore_admin_searches', true ) && current_user_can( 'manage_options' ) ) {
+            return true;
+        }
+        $roles = array_filter( explode( ',', (string) $this->settings->get( 'search_analytics', 'ignore_roles', '' ) ) );
+        if ( ! $roles || ! is_user_logged_in() ) {
+            return false;
+        }
+        return (bool) array_intersect( $roles, (array) wp_get_current_user()->roles );
     }
 
     public function register(): void {
@@ -116,7 +159,7 @@ final class Dango_Utilities_Search_Analytics {
             return $posts;
         }
 
-        if ( $this->settings->get( 'search_analytics', 'ignore_admin_searches', true ) && current_user_can( 'manage_options' ) ) {
+        if ( $this->is_ignored_visitor() ) {
             return $posts;
         }
 
@@ -212,7 +255,7 @@ final class Dango_Utilities_Search_Analytics {
         if ( ! is_search() || ! $this->is_countable_request() ) {
             return;
         }
-        if ( $this->settings->get( 'search_analytics', 'ignore_admin_searches', true ) && current_user_can( 'manage_options' ) ) {
+        if ( $this->is_ignored_visitor() ) {
             return;
         }
         if ( $this->settings->get( 'search_analytics', 'ignore_bots', true ) && $this->is_bot_request() ) {
@@ -333,6 +376,13 @@ final class Dango_Utilities_Search_Analytics {
             '90'    => array( 'label' => __( 'Last 90 Days', 'dango-system-utilities' ), 'days' => 90 ),
             'all'   => array( 'label' => __( 'All Time', 'dango-system-utilities' ), 'days' => -1 ),
         );
+        if ( 'custom' === $period && $this->read_range() ) {
+            $valid_periods['custom'] = array(
+                /* translators: 1: first date, 2: last date */
+                'label' => sprintf( __( '%1$s to %2$s', 'dango-system-utilities' ), date_i18n( get_option( 'date_format' ), strtotime( $this->range[0] ) ), date_i18n( get_option( 'date_format' ), strtotime( $this->range[1] ) ) ),
+                'days'  => -2,
+            );
+        }
         if ( ! isset( $valid_periods[ $period ] ) ) {
             $period = '30';
         }
@@ -372,6 +422,9 @@ final class Dango_Utilities_Search_Analytics {
         // Timeframe selector buttons
         echo '<div class="dango-timeframe-selector" style="display:inline-flex;background:#fff;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;padding:2px;">';
         foreach ( $valid_periods as $p_key => $p_data ) {
+            if ( 'custom' === $p_key ) {
+                continue;
+            }
             $p_url     = add_query_arg( array( 'page' => 'dango-utilities-search-report', 'period' => $p_key ), admin_url( 'admin.php' ) );
             $is_active = ( $period === $p_key );
             $bg_color  = $is_active ? '#2271b1' : 'transparent';
@@ -381,9 +434,19 @@ final class Dango_Utilities_Search_Analytics {
         }
         echo '</div>';
 
+        // A date range of your own (a campaign week, a sale weekend).
+        $range = null !== $this->range ? $this->range : array( self::site_date( 6 ), self::site_date( 0 ) );
+        echo '<form method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '" class="dango-search-range" style="display:inline-flex;gap:6px;align-items:center;">';
+        echo '<input type="hidden" name="page" value="dango-utilities-search-report"><input type="hidden" name="period" value="custom">';
+        echo '<label>' . esc_html__( 'From', 'dango-system-utilities' ) . ' <input type="date" name="from" value="' . esc_attr( $range[0] ) . '" max="' . esc_attr( self::site_date( 0 ) ) . '"></label>';
+        echo '<label>' . esc_html__( 'to', 'dango-system-utilities' ) . ' <input type="date" name="to" value="' . esc_attr( $range[1] ) . '" max="' . esc_attr( self::site_date( 0 ) ) . '"></label>';
+        echo '<button type="submit" class="button' . ( 'custom' === $period ? ' button-primary' : '' ) . '">' . esc_html__( 'Show', 'dango-system-utilities' ) . '</button>';
+        echo '</form>';
+
         // Export Actions
-        $summary_url = wp_nonce_url( add_query_arg( array( 'action' => 'dango_utilities_export_search_summary', 'days' => $period ), admin_url( 'admin-post.php' ) ), 'dango_utilities_export_search_summary' );
-        $zero_url    = wp_nonce_url( add_query_arg( array( 'action' => 'dango_utilities_export_search_zero', 'days' => $period ), admin_url( 'admin-post.php' ) ), 'dango_utilities_export_search_zero' );
+        $range_args  = 'custom' === $period ? array( 'from' => $this->range[0], 'to' => $this->range[1] ) : array();
+        $summary_url = wp_nonce_url( add_query_arg( array_merge( array( 'action' => 'dango_utilities_export_search_summary', 'days' => $period ), $range_args ), admin_url( 'admin-post.php' ) ), 'dango_utilities_export_search_summary' );
+        $zero_url    = wp_nonce_url( add_query_arg( array_merge( array( 'action' => 'dango_utilities_export_search_zero', 'days' => $period ), $range_args ), admin_url( 'admin-post.php' ) ), 'dango_utilities_export_search_zero' );
         $recent_url  = wp_nonce_url( admin_url( 'admin-post.php?action=dango_utilities_export_search_recent' ), 'dango_utilities_export_search_recent' );
 
         echo '<div style="display:inline-flex;gap:8px;align-items:center;">';
@@ -452,6 +515,16 @@ final class Dango_Utilities_Search_Analytics {
 
         if ( $this->settings->get( 'search_analytics', 'ignore_admin_searches', true ) && current_user_can( 'manage_options' ) ) {
             $notes[] = __( 'Searches made while logged in as an administrator are not counted — that includes you, and the "Test" buttons below. To see a search being counted, search from a private browser window.', 'dango-system-utilities' );
+        }
+
+        $ignored_roles = array_filter( explode( ',', (string) $this->settings->get( 'search_analytics', 'ignore_roles', '' ) ) );
+        if ( $ignored_roles ) {
+            $names = array();
+            foreach ( $ignored_roles as $role ) {
+                $names[] = isset( wp_roles()->role_names[ $role ] ) ? translate_user_role( wp_roles()->role_names[ $role ] ) : $role;
+            }
+            /* translators: %s: list of role names */
+            $notes[] = sprintf( __( 'Searches by signed-in users with these roles are not counted: %s.', 'dango-system-utilities' ), implode( ', ', $names ) );
         }
 
         if ( $this->settings->get( 'search_analytics', 'ignore_bots', true ) ) {
@@ -830,7 +903,9 @@ final class Dango_Utilities_Search_Analytics {
 
         // Same window as the on-screen report, so an export never covers a
         // different span of days than the table it was downloaded from.
-        if ( 'today' === $days_param || '0' === $days_param ) {
+        if ( 'custom' === $days_param && $this->read_range() ) {
+            $days = -2;
+        } elseif ( 'today' === $days_param || '0' === $days_param ) {
             $days = 0;
         } elseif ( 'all' === $days_param ) {
             $days = -1;
@@ -860,7 +935,9 @@ final class Dango_Utilities_Search_Analytics {
 
         // Same window as the on-screen report, so an export never covers a
         // different span of days than the table it was downloaded from.
-        if ( 'today' === $days_param || '0' === $days_param ) {
+        if ( 'custom' === $days_param && $this->read_range() ) {
+            $days = -2;
+        } elseif ( 'today' === $days_param || '0' === $days_param ) {
             $days = 0;
         } elseif ( 'all' === $days_param ) {
             $days = -1;

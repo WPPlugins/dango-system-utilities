@@ -1328,7 +1328,7 @@ final class Dango_Utilities_Admin {
             );
             $this->textarea_row(
                 'dango_utilities_settings[pro_settings][harden_login_allowlist_ips]',
-                __( 'Never lock out these IPs (one per line)', 'dango-system-utilities' ),
+                __( 'Never lock out these IPs or ranges (one per line)', 'dango-system-utilities' ),
                 $p['harden_login_allowlist_ips'] ?? '',
                 false,
                 sprintf(
@@ -1336,7 +1336,7 @@ final class Dango_Utilities_Admin {
                     __( 'Your current IP address is %s. Listing it means a lockout can never shut you out of your own site.', 'dango-system-utilities' ),
                     $this->current_ip_display()
                 ),
-                __( 'Addresses listed here skip the failed-login lockout entirely.', 'dango-system-utilities' ),
+                __( 'Addresses listed here skip the failed-login lockout entirely. Ranges work too, for example 203.0.113.0/24 for an office network.', 'dango-system-utilities' ),
                 __( 'An escape hatch for your own connection, so the lockout rule can be strict without being risky.', 'dango-system-utilities' ),
                 __( 'Anyone on a listed address gets unlimited password attempts, so only list connections you control. Home connections usually change address periodically.', 'dango-system-utilities' ),
                 __( 'Empty', 'dango-system-utilities' ),
@@ -2175,6 +2175,34 @@ final class Dango_Utilities_Admin {
                 __( 'Each internal link is a request to your own server, so a scan of a large site adds some load while it runs.', 'dango-system-utilities' ),
                 __( 'No scanning in WordPress core', 'dango-system-utilities' ),
                 __( 'Enabled (Checked)', 'dango-system-utilities' )
+            );
+            $this->input_row(
+                'dango_utilities_settings[pro_settings][link_scanner_alert_min]',
+                __( 'Tell me when a scheduled scan finds at least this many broken links', 'dango-system-utilities' ),
+                (int) ( $p['link_scanner_alert_min'] ?? 1 ),
+                'number',
+                false,
+                __( '0 = no alert. Only scheduled scans send one; when you press "Run now" you see the result here.', 'dango-system-utilities' ),
+                __( 'After each scheduled scan the result is emailed, and also sent to Telegram if you tick that below.', 'dango-system-utilities' ),
+                __( 'You hear about broken links without remembering to open this screen.', 'dango-system-utilities' ),
+                __( 'A link to a site that is briefly down counts as broken until the next scan, so set a higher number if one or two stray links are normal for you.', 'dango-system-utilities' ),
+                __( 'No alerts in WordPress core', 'dango-system-utilities' ),
+                '1'
+            );
+            $this->input_row(
+                'dango_utilities_settings[pro_settings][link_scanner_alert_email]',
+                __( 'Send the broken-link alert to', 'dango-system-utilities' ),
+                (string) ( $p['link_scanner_alert_email'] ?? '' ),
+                'email',
+                false,
+                __( 'Empty = the site admin email.', 'dango-system-utilities' )
+            );
+            $this->checkbox_row(
+                'dango_utilities_settings[pro_settings][link_scanner_alert_telegram]',
+                __( 'Also send it to Telegram', 'dango-system-utilities' ),
+                (bool) ( $p['link_scanner_alert_telegram'] ?? false ),
+                false,
+                __( 'Uses the bot and chat set up under Integrations → Telegram.', 'dango-system-utilities' )
             );
             echo '</tbody></table>';
             $this->end_section();
@@ -3051,6 +3079,18 @@ final class Dango_Utilities_Admin {
                 '',
                 __( 'Enabled', 'dango-system-utilities' )
             );
+            $this->checkbox_row(
+                'dango_utilities_settings[pro_settings][cleanup_optimize_tables]',
+                __( 'Optimise tables that have space to give back', 'dango-system-utilities' ),
+                (bool) ( $p['cleanup_optimize_tables'] ?? false ),
+                false,
+                __( 'After the cleanup, runs OPTIMIZE TABLE on this site\'s tables that can actually shrink: older MyISAM tables with any free space, and others with at least 10 MB and a fifth of their size free.', 'dango-system-utilities' ),
+                __( 'Tables over 1 GB are skipped, and so are InnoDB tables when the database keeps all tables in one shared file, because optimising cannot return that space. Each run stops after about 20 seconds and continues next time.', 'dango-system-utilities' ),
+                __( 'Gives disk space back after large deletions and keeps old MyISAM tables from fragmenting.', 'dango-system-utilities' ),
+                __( 'A table is locked or slowed for a moment while it is optimised. On a modern InnoDB database there is usually little to gain, which is why this is off by default.', 'dango-system-utilities' ),
+                __( 'Never run by WordPress core', 'dango-system-utilities' ),
+                __( 'On for older MyISAM databases or after big cleanups; off otherwise', 'dango-system-utilities' )
+            );
             $this->input_row(
                 'dango_utilities_settings[pro_settings][cleanup_revisions_days]',
                 __( 'Delete revisions older than (days)', 'dango-system-utilities' ),
@@ -3892,6 +3932,18 @@ final class Dango_Utilities_Admin {
             __( 'Enabled (Checked)', 'dango-system-utilities' ),
             __( 'Enabled (Checked)', 'dango-system-utilities' )
         );
+        $this->multicheck_row(
+            'dango_utilities_settings[search_analytics][ignore_roles]',
+            __( 'Also ignore searches by these roles', 'dango-system-utilities' ),
+            (string) ( $a['ignore_roles'] ?? '' ),
+            $this->role_choices(),
+            __( 'Signed-in users with a ticked role are not counted, for example your shop managers and editors.', 'dango-system-utilities' ),
+            __( 'Checked against the roles of the signed-in visitor. Guests are always counted.', 'dango-system-utilities' ),
+            __( 'Staff checking the catalogue do not inflate the demand you see.', 'dango-system-utilities' ),
+            __( 'Do not tick Customer or Subscriber: their searches are the demand you want to see.', 'dango-system-utilities' ),
+            __( 'None', 'dango-system-utilities' ),
+            __( 'Shop Manager and Editor on a shop with staff', 'dango-system-utilities' )
+        );
         $this->checkbox_row(
             'dango_utilities_settings[search_analytics][ignore_bots]',
             __( 'Do not log searches from bots and crawlers', 'dango-system-utilities' ),
@@ -4000,6 +4052,11 @@ final class Dango_Utilities_Admin {
                 __( 'Emails you when someone repeatedly fails to log in, alerting you to brute-force attempts.', 'dango-system-utilities' ),
                 __( 'Notifies you after 3 failed login attempts from an IP.', 'dango-system-utilities' ),
             ),
+            'admin_alerts_enabled' => array(
+                __( 'Administrator alerts', 'dango-system-utilities' ),
+                __( 'Emails you when someone becomes an administrator, and when an administrator signs in from an address this site has not seen for them.', 'dango-system-utilities' ),
+                __( 'The first sign-in after you switch this on only learns the address. Home connections change address now and then, so an occasional alert for yourself is normal. Addresses are stored as hashes.', 'dango-system-utilities' ),
+            ),
             'maintenance_mode_enabled' => array(
                 __( 'Maintenance mode', 'dango-system-utilities' ),
                 __( 'Shows visitors a lightweight 503 maintenance message while you work. Logged-in admins still see the site.', 'dango-system-utilities' ),
@@ -4032,7 +4089,7 @@ final class Dango_Utilities_Admin {
             'all'   => __( 'Site-wide (all admin pages)', 'dango-system-utilities' ),
         ), false, __( 'Where the notice manager is allowed to hide notices.', 'dango-system-utilities' ) );
         $this->textarea_row( 'dango_utilities_settings[extra_tools][admin_notice_selectors]', __( 'Notice CSS selectors to hide', 'dango-system-utilities' ), $e['admin_notice_selectors'], false, __( 'Optional. One CSS selector per line, e.g. .my-plugin-upsell.', 'dango-system-utilities' ) );
-        $this->input_row( 'dango_utilities_settings[extra_tools][failed_login_alert_email]', __( 'Failed login alert email', 'dango-system-utilities' ), $e['failed_login_alert_email'], 'email', false, __( 'Where failed-login alerts are sent. Defaults to admin email.', 'dango-system-utilities' ) );
+        $this->input_row( 'dango_utilities_settings[extra_tools][failed_login_alert_email]', __( 'Alert email', 'dango-system-utilities' ), $e['failed_login_alert_email'], 'email', false, __( 'Where failed-login and administrator alerts are sent. Defaults to admin email.', 'dango-system-utilities' ) );
         $this->textarea_row( 'dango_utilities_settings[extra_tools][maintenance_message]', __( 'Maintenance message', 'dango-system-utilities' ), $e['maintenance_message'], false, __( 'The text visitors see while maintenance mode is active.', 'dango-system-utilities' ) );
         $this->input_row( 'dango_utilities_settings[extra_tools][email_log_limit]', __( 'Email log limit', 'dango-system-utilities' ), $e['email_log_limit'], 'number', false, __( 'How many recent email attempts to keep.', 'dango-system-utilities' ) );
         echo '</tbody></table></div>';
@@ -4399,11 +4456,12 @@ final class Dango_Utilities_Admin {
                 array( __( 'Hardening switches: disable XML-RPC, the file editor, and version fingerprints', 'dango-system-utilities' ), true ),
                 array( __( 'Disable pingbacks and trackbacks, including outbound self-pings', 'dango-system-utilities' ), true ),
                 array( __( 'Disable application passwords, the API login route that skips the login form', 'dango-system-utilities' ), true ),
+                array( __( 'Email alerts when someone becomes an administrator, or an administrator signs in from a new address', 'dango-system-utilities' ), true ),
                 array( __( 'Google reCAPTCHA v3 as an alternative CAPTCHA provider, with a score threshold', 'dango-system-utilities' ), false ),
-                array( __( 'CAPTCHA on the WooCommerce account and checkout forms', 'dango-system-utilities' ), false ),
-                array( __( 'CAPTCHA IP allowlist', 'dango-system-utilities' ), false ),
+                array( __( 'CAPTCHA on the WooCommerce account and checkout forms, including the Block checkout', 'dango-system-utilities' ), false ),
+                array( __( 'CAPTCHA IP allowlist, with address ranges for office networks', 'dango-system-utilities' ), false ),
                 array( __( 'Login attempt limiting, with an IP allowlist, and password policy enforcement', 'dango-system-utilities' ), false ),
-                array( __( 'Two-factor authentication', 'dango-system-utilities' ), false ),
+                array( __( 'Two-factor sign-in by emailed code or authenticator app (QR setup, backup codes)', 'dango-system-utilities' ), false ),
                 array( __( 'File integrity monitoring', 'dango-system-utilities' ), false ),
                 array( __( 'REST API rate limiting and IP filtering', 'dango-system-utilities' ), false ),
                 array( __( 'Login activity log', 'dango-system-utilities' ), false ),
@@ -4432,11 +4490,12 @@ final class Dango_Utilities_Admin {
                 array( __( 'Order calls: a phone-verification queue for cash-on-delivery orders, shared by your team, with call agents who see only the queue', 'dango-system-utilities' ), false ),
                 array( __( 'Call results on the orders list and on each order: confirmed, no answer, call back, rejected, who called and when, with one-tap call and WhatsApp buttons', 'dango-system-utilities' ), false ),
                 array( __( 'Order calls screen: items, delivery address and payment status on every call, and a manager approves cancelling orders nobody could reach', 'dango-system-utilities' ), false ),
-                array( __( 'Abandoned cart recovery emails', 'dango-system-utilities' ), false ),
+                array( __( 'Payment reminder calls: bank-transfer orders confirmed on the phone come back to the queue until the payment arrives', 'dango-system-utilities' ), false ),
+                array( __( 'Abandoned cart recovery emails, on the classic and the Block checkout', 'dango-system-utilities' ), false ),
                 array( __( 'Order origin and quick stats dashboard widgets', 'dango-system-utilities' ), false ),
             ),
             __( 'Content and media', 'dango-system-utilities' ) => array(
-                array( __( 'Search analytics: top searches, zero-result keywords, CSV export', 'dango-system-utilities' ), true ),
+                array( __( 'Search analytics: top searches, zero-result keywords, any date range, CSV export', 'dango-system-utilities' ), true ),
                 array( __( 'Re-check zero-result searches against your catalogue as it is today', 'dango-system-utilities' ), true ),
                 array( __( 'Search Meter one-click import', 'dango-system-utilities' ), true ),
                 array( __( 'Frontend posting: chosen customers write blog articles from the site or their My Account area, you approve each one in Posts', 'dango-system-utilities' ), true ),
@@ -4444,13 +4503,13 @@ final class Dango_Utilities_Admin {
                 array( __( 'Custom maintenance page with countdown and IP bypass', 'dango-system-utilities' ), false ),
                 array( __( 'Post and page cloner', 'dango-system-utilities' ), false ),
                 array( __( 'Redirect manager', 'dango-system-utilities' ), false ),
-                array( __( 'Broken link scanner for links to other sites and to your own pages, with a live progress bar and one-click re-check', 'dango-system-utilities' ), false ),
+                array( __( 'Broken link scanner for links to other sites and to your own pages, with a live progress bar, one-click re-check and email or Telegram alerts', 'dango-system-utilities' ), false ),
                 array( __( 'Automatic WebP image conversion', 'dango-system-utilities' ), false ),
                 array( __( 'Media library analyzer', 'dango-system-utilities' ), false ),
                 array( __( 'Product image cleanup and quarantine', 'dango-system-utilities' ), false ),
             ),
             __( 'Tools and diagnostics', 'dango-system-utilities' ) => array(
-                array( __( 'Diagnostics, benchmarks, autoloaded options and database table inspector', 'dango-system-utilities' ), true ),
+                array( __( 'Diagnostics, benchmarks, autoloaded options, database table inspector and WooCommerce order-sync status', 'dango-system-utilities' ), true ),
                 array( __( 'Cron manager: inspect, run, pause and delete scheduled events', 'dango-system-utilities' ), true ),
                 array( __( 'Background jobs panel: what each job did last, when it runs next, and a button to run it now', 'dango-system-utilities' ), true ),
                 array( __( 'Run scans, cache warm-up, database cleanup, uptime checks and reports on demand from that panel', 'dango-system-utilities' ), false ),
@@ -4459,8 +4518,8 @@ final class Dango_Utilities_Admin {
                 array( __( 'Recommended-settings checklist, applied in one click', 'dango-system-utilities' ), true ),
                 array( __( 'Plugin and theme inventory CSV export', 'dango-system-utilities' ), true ),
                 array( __( 'Email attempt log', 'dango-system-utilities' ), true ),
-                array( __( 'Full email log with SMTP fallback', 'dango-system-utilities' ), false ),
-                array( __( 'Scheduled database cleanup', 'dango-system-utilities' ), false ),
+                array( __( 'Full email log with SMTP fallback, delivery status and one-click resend of failed emails', 'dango-system-utilities' ), false ),
+                array( __( 'Scheduled database cleanup, with optional table optimisation where it gives space back', 'dango-system-utilities' ), false ),
                 array( __( 'Uptime monitoring with email, Slack and Telegram alerts', 'dango-system-utilities' ), false ),
                 array( __( 'Live health dashboard', 'dango-system-utilities' ), false ),
                 array( __( 'Plugin and theme update rollback', 'dango-system-utilities' ), false ),

@@ -177,11 +177,58 @@ final class Dango_Utilities_Diagnostics {
         return array(
             array( __( 'WooCommerce Version', 'dango-system-utilities' ), defined( 'WC_VERSION' ) ? WC_VERSION : __( 'Unknown', 'dango-system-utilities' ), '8.0+', __( 'Latest supported version', 'dango-system-utilities' ), 'ok' ),
             array( __( 'High-Performance Order Storage (HPOS)', 'dango-system-utilities' ), $hpos ? __( 'Enabled (Custom Tables)', 'dango-system-utilities' ) : __( 'Disabled (Legacy Posts Table)', 'dango-system-utilities' ), __( 'Enabled', 'dango-system-utilities' ), __( 'HPOS delivers 5x faster order queries', 'dango-system-utilities' ), $hpos ? 'ok' : 'warn' ),
+            $this->order_sync_row( $hpos ),
             array( __( 'Store Currency', 'dango-system-utilities' ), function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() . ' (' . get_woocommerce_currency_symbol() . ')' : '', 'USD', __( 'Store currency', 'dango-system-utilities' ), 'ok' ),
             array( __( 'Weight Unit', 'dango-system-utilities' ), get_option( 'woocommerce_weight_unit', 'kg' ), 'kg / lbs', __( 'Used for weight-based shipping', 'dango-system-utilities' ), 'ok' ),
             array( __( 'Dimension Unit', 'dango-system-utilities' ), get_option( 'woocommerce_dimension_unit', 'cm' ), 'cm / in', __( 'Product dimensions unit', 'dango-system-utilities' ), 'ok' ),
             array( __( 'Guest Checkout', 'dango-system-utilities' ), $guest ? __( 'Enabled', 'dango-system-utilities' ) : __( 'Disabled (Login Required)', 'dango-system-utilities' ), __( 'Enabled', 'dango-system-utilities' ), __( 'Reduces checkout abandonment', 'dango-system-utilities' ), 'ok' ),
             array( __( 'Coupons', 'dango-system-utilities' ), $coupons ? __( 'Enabled', 'dango-system-utilities' ) : __( 'Disabled', 'dango-system-utilities' ), __( 'Enabled', 'dango-system-utilities' ), __( 'Discount code processing', 'dango-system-utilities' ), 'ok' ),
+        );
+    }
+
+    /**
+     * Whether WooCommerce keeps its two order stores (the order tables and the
+     * old posts table) in step, and how many orders are waiting to be copied.
+     * Out-of-step stores are what make an order show in one screen or report
+     * and not in another. Read-only: it only asks WooCommerce.
+     */
+    private function order_sync_row( bool $hpos ): array {
+        $label = __( 'Order data sync (compatibility mode)', 'dango-system-utilities' );
+        $sync  = 'yes' === get_option( 'woocommerce_custom_orders_table_data_sync_enabled' );
+        $pending = null;
+        try {
+            $class = 'Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer';
+            if ( function_exists( 'wc_get_container' ) && class_exists( $class ) ) {
+                $synchronizer = wc_get_container()->get( $class );
+                if ( is_object( $synchronizer ) && method_exists( $synchronizer, 'get_current_orders_pending_sync_count_cached' ) ) {
+                    $pending = (int) $synchronizer->get_current_orders_pending_sync_count_cached();
+                }
+            }
+        } catch ( \Throwable $e ) {
+            $pending = null;
+        }
+
+        $main = $hpos ? __( 'order tables', 'dango-system-utilities' ) : __( 'posts table', 'dango-system-utilities' );
+        if ( $sync ) {
+            $value = null === $pending
+                /* translators: %s: which store WooCommerce reads from */
+                ? sprintf( __( 'On (reads from the %s)', 'dango-system-utilities' ), $main )
+                /* translators: 1: which store WooCommerce reads from, 2: number of orders */
+                : sprintf( _n( 'On (reads from the %1$s); %2$s order waiting to be copied', 'On (reads from the %1$s); %2$s orders waiting to be copied', $pending, 'dango-system-utilities' ), $main, number_format_i18n( $pending ) );
+        } else {
+            // With sync off the other store is simply not kept up to date, so
+            // differences there are expected and nothing to act on.
+            /* translators: %s: which store WooCommerce reads from */
+            $value = sprintf( __( 'Off (only the %s are used)', 'dango-system-utilities' ), $main );
+        }
+        $status = ( $sync && null !== $pending && $pending > 0 ) ? 'warn' : 'ok';
+
+        return array(
+            $label,
+            $value,
+            __( '0 waiting', 'dango-system-utilities' ),
+            __( 'Orders waiting to be copied can be missing from one screen or report. WooCommerce → Settings → Advanced → Features syncs them.', 'dango-system-utilities' ),
+            $status,
         );
     }
 

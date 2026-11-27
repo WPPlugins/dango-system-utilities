@@ -42,6 +42,10 @@ class Dango_Utilities_Captcha {
 
         if ( $on_login ) {
             add_action( 'login_form', array( $this, 'render_field' ) );
+            // Login forms that themes draw with wp_login_form() (header, sidebar,
+            // pop-up) post to wp-login.php too, but never fire the login_form
+            // action, so without this they could not pass the check at all.
+            add_filter( 'login_form_middle', array( $this, 'login_form_middle' ), 10, 2 );
             add_filter( 'authenticate', array( $this, 'verify_login' ), 20, 3 );
         }
 
@@ -261,6 +265,23 @@ class Dango_Utilities_Captcha {
         );
     }
 
+    /**
+     * Add the challenge to a login form drawn by wp_login_form().
+     *
+     * @param string $content Markup other code already added.
+     * @param array  $args    wp_login_form() arguments.
+     */
+    public function login_form_middle( $content, $args = array() ): string {
+        if ( $this->is_exempt() ) {
+            return (string) $content;
+        }
+        // Printed in the footer: the page's head has already gone out.
+        $this->enqueue_scripts();
+        ob_start();
+        $this->render_field();
+        return (string) $content . (string) ob_get_clean();
+    }
+
     // -------------------------------------------------------------------------
     // Verification
     // -------------------------------------------------------------------------
@@ -281,7 +302,9 @@ class Dango_Utilities_Captcha {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing
         $token = isset( $_POST[ $provider['field'] ] ) ? sanitize_text_field( wp_unslash( $_POST[ $provider['field'] ] ) ) : '';
 
-        if ( '' === $token ) {
+        // A real token is a few hundred characters. Refuse anything far larger
+        // before spending a request to the provider on it.
+        if ( '' === $token || strlen( $token ) > 2048 ) {
             return false;
         }
 
@@ -350,6 +373,13 @@ class Dango_Utilities_Captcha {
     private function is_login_form_post(): bool {
         if ( 'POST' !== strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) ) {
             return false;
+        }
+
+        // Plugins that move the login page to a custom address load
+        // wp-login.php from index.php, so SCRIPT_NAME says index.php there; they
+        // set $pagenow to wp-login.php, which is what WordPress itself reads.
+        if ( isset( $GLOBALS['pagenow'] ) && 'wp-login.php' === $GLOBALS['pagenow'] ) {
+            return true;
         }
 
         $script = sanitize_text_field( wp_unslash( $_SERVER['SCRIPT_NAME'] ?? '' ) );

@@ -4,7 +4,7 @@ Tags: woocommerce, order analytics, search analytics, security, performance
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.8.11
+Stable tag: 2.9.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -29,7 +29,7 @@ Works with High-Performance Order Storage and the older order tables.
 
 = Know what your visitors want =
 
-* **Search analytics.** Top searches today and over any period, searches that found nothing (missing products you could be selling), and CSV export. Admin-only: no public widgets.
+* **Search analytics.** Top searches today, over the last days or between any two dates, searches that found nothing (missing products you could be selling), and CSV export. Admin-only: no public widgets.
 * **"Check again now"** re-runs every zero-result search against your site as it is today, so you can see which gaps you have already filled.
 * One-click import from Search Meter.
 
@@ -50,10 +50,10 @@ Works with High-Performance Order Storage and the older order tables.
 
 = Tools for whoever looks after the site =
 
-* **Diagnostics.** Your server, PHP, database and WooCommerce settings checked against recommended values, the biggest autoloaded options, and database table sizes.
+* **Diagnostics.** Your server, PHP, database and WooCommerce settings checked against recommended values, whether WooCommerce's order data is in sync, the biggest autoloaded options, and database table sizes.
 * **Cron manager.** See, run, pause and delete scheduled events.
 * **Background jobs.** Every scheduled job with its last result, its next run and a "Run now" button.
-* **Housekeeping.** Plugin-only data purging, settings backup and one-click clone to another site, maintenance mode, security headers, an email attempt log, failed-login alerts and a plugin and theme inventory export.
+* **Housekeeping.** Plugin-only data purging, settings backup and one-click clone to another site, maintenance mode, security headers, an email attempt log, failed-login and new-administrator alerts, and a plugin and theme inventory export.
 
 The plugin only ever cleans up its own data. It never deletes WordPress, WooCommerce or other plugins' data.
 
@@ -88,8 +88,8 @@ The free plugin is complete on its own: nothing in it is locked, time-limited or
 
 **Security**
 
-* **Free:** Cloudflare Turnstile CAPTCHA on login, registration, lost password and comments, plus switches for XML-RPC, the file editor, version details, pingbacks and application passwords.
-* **Pro adds:** Google reCAPTCHA v3, CAPTCHA on WooCommerce forms, login attempt limits, two-factor login, file integrity monitoring, a REST API firewall, and login and admin activity logs.
+* **Free:** Cloudflare Turnstile CAPTCHA on login, registration, lost password and comments, alerts for new administrators, plus switches for XML-RPC, the file editor, version details, pingbacks and application passwords.
+* **Pro adds:** Google reCAPTCHA v3, CAPTCHA on WooCommerce forms (classic and Block checkout), login attempt limits, two-factor login by email or authenticator app, file integrity monitoring, a REST API firewall, and login and admin activity logs.
 
 **Performance**
 
@@ -160,6 +160,16 @@ The plugin keeps your settings unless you tick the option to delete them on unin
 8. Weight-based shipping: price delivery by cart weight, for the delivery options you choose.
 
 == Changelog ==
+
+= 2.9.0 =
+* New: email alerts when someone becomes an administrator, or an administrator signs in from a new address.
+* New: Search Analytics shows any date range you choose, and can ignore searches by roles you pick.
+* New: Diagnostics shows whether WooCommerce's order data is in sync.
+* Fix: the CAPTCHA now appears on login forms that themes place in headers, sidebars and pop-ups.
+* Fix: the CAPTCHA is now checked on login pages moved to a custom address.
+
+= 2.8.12 =
+* Maintenance release; no changes to features.
 
 = 2.8.11 =
 * Maintenance release; no changes to features.
@@ -338,19 +348,19 @@ The plugin keeps your settings unless you tick the option to delete them on unin
 * Code quality: resolved all WordPress.org Plugin Check errors and warnings — proper `wp_unslash()`/sanitization on request and server variables, prepared/documented database calls on the plugin's own tables, escaped or safely-documented admin output, and removed the discouraged manual text-domain load. No functional or behavioural change; the free plugin still makes no external request except opt-in Cloudflare Turnstile.
 
 = 2.0.5 =
-* Pro add-on only: fixed the Pro plugin repeatedly offering an update to the version it was already running. The updater now clears the update notice once you are current, instead of only ever adding one. It also checks for updates about every 12 hours rather than every 15 days, so new releases appear promptly. The free plugin is unchanged in this release.
+* Maintenance release; no changes to this plugin.
 
 = 2.0.4 =
-* Pro add-on only: the obfuscated build no longer carries a banner identifying the obfuscation tool. No functional change. The free plugin is not obfuscated and is unchanged in this release.
+* Maintenance release; no changes to this plugin.
 
 = 2.0.3 =
-* Pro add-on only: fixed the Pro package failing to install with "No valid plugins were found". Obfuscation had stripped the plugin header comment from the main file; the header is now preserved. The free plugin is not obfuscated and is unchanged in this release.
+* Maintenance release; no changes to this plugin.
 
 = 2.0.2 =
-* Pro add-on only: the Pro package is distributed obfuscated again, this time built with a profile that leaves WordPress and the plugin's own APIs intact, so it installs and runs correctly. The free plugin is not obfuscated and is unchanged in this release.
+* Maintenance release; no changes to this plugin.
 
 = 2.0.1 =
-* Fixed the Pro add-on failing to install with a server "Forbidden" error, and being non-functional even when it did install. The Pro build step was mangling the code it packaged; it is now shipped as ordinary source. This release only affects the Pro add-on — the free plugin was never obfuscated and was never affected.
+* Maintenance release; no changes to this plugin.
 
 = 2.0.0 =
 * System Utilities Pro is now a separate add-on plugin instead of a paid build of this one. Pro installs alongside this plugin in its own folder and adds modules to it. This plugin is never replaced or overwritten by Pro, and updating either one can no longer disturb the other.
