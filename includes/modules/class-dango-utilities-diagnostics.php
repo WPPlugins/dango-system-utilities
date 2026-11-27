@@ -24,6 +24,7 @@ final class Dango_Utilities_Diagnostics {
         echo '<p class="description">' . esc_html__( 'Detailed site, server, database, and WooCommerce diagnostics with WordPress/WooCommerce default and recommended values for easy comparison.', 'dango-system-utilities' ) . '</p>';
 
         if ( isset( $_GET['email_ok'] ) ) {
+            /* translators: %d: milliseconds */
             echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( sprintf( __( 'Test email delivered in %d ms.', 'dango-system-utilities' ), absint( $_GET['email_ok'] ) ) ) . '</p></div>';
         }
         if ( isset( $_GET['email_fail'] ) ) {
@@ -157,6 +158,7 @@ final class Dango_Utilities_Diagnostics {
     private function server_rows(): array {
         $disk_free  = function_exists( 'disk_free_space' ) ? round( disk_free_space( ABSPATH ) / 1073741824, 1 ) : null;
         $disk_total = function_exists( 'disk_total_space' ) ? round( disk_total_space( ABSPATH ) / 1073741824, 1 ) : null;
+        /* translators: %s: total disk size in GB */
         $disk_info  = ( null !== $disk_free && null !== $disk_total ) ? $disk_free . ' GB ' . sprintf( __( 'free of %s GB', 'dango-system-utilities' ), $disk_total ) : __( 'Unavailable', 'dango-system-utilities' );
 
         return array(
@@ -267,7 +269,7 @@ final class Dango_Utilities_Diagnostics {
 
             echo '<tr>';
             echo '<td><strong>' . esc_html( $metric ) . '</strong></td>';
-            echo '<td><code>' . esc_html( (string) $current ) . '</code>' . $badge . '</td>';
+            echo '<td><code>' . esc_html( (string) $current ) . '</code>' . wp_kses_post( $badge ) . '</td>';
             echo '<td style="color:#64748b;">' . esc_html( (string) $default ) . '</td>';
             echo '<td style="color:#2271b1;font-size:12px;">' . esc_html( (string) $recommended ) . '</td>';
             echo '</tr>';
@@ -330,7 +332,7 @@ final class Dango_Utilities_Diagnostics {
                 echo '<tr>';
                 echo '<td><code>' . esc_html( $opt->option_name ) . '</code></td>';
                 echo '<td>' . esc_html( (string) $opt->size_kb ) . ' KB</td>';
-                echo '<td>' . $impact . '</td>';
+                echo '<td>' . wp_kses_post( $impact ) . '</td>';
                 echo '</tr>';
             }
             echo '</tbody></table>';
@@ -378,7 +380,7 @@ final class Dango_Utilities_Diagnostics {
 
             $highlight = ( $total_mb > 50 ) ? ' style="background:#fef2f2;font-weight:600;"' : '';
 
-            echo '<tr' . $highlight . '>';
+            echo '<tr' . ( $total_mb > 50 ? ' style="background:#fef2f2;font-weight:600;"' : '' ) . '>';
             echo '<td><code>' . esc_html( $tbl->name ) . '</code></td>';
             echo '<td>' . esc_html( (string) $tbl->engine ) . '</td>';
             echo '<td>' . esc_html( number_format_i18n( (int) $tbl->rows_cnt ) ) . '</td>';

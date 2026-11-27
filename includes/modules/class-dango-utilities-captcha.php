@@ -104,10 +104,10 @@ class Dango_Utilities_Captcha {
         $provider = array(
             'id'         => 'turnstile',
             'handle'     => 'dango-cf-turnstile',
-            'script'     => 'https://challenges.cloudflare.com/turnstile/v0/api.js',
+            'script'     => 'https://challenges.cloudflare.com/turnstile/v0/api.js', // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- the provider's challenge script must come from the provider; documented under External services.
             'strategy'   => 'defer',
             'field'      => 'cf-turnstile-response',
-            'verify_url' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+            'verify_url' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify', // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- server-side verification endpoint; documented under External services.
         );
 
         /**

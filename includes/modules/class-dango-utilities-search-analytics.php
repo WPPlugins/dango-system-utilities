@@ -809,7 +809,7 @@ final class Dango_Utilities_Search_Analytics {
 
             $test_url = add_query_arg( 's', $row->terms, home_url( '/' ) );
 
-            echo '<tr><td class="dango-term-cell" style="padding:10px 14px;font-weight:500;"><strong>' . esc_html( $row->terms ) . '</strong></td><td style="padding:10px 14px;">' . esc_html( number_format_i18n( (int) $row->searches ) ) . '</td><td style="padding:10px 14px;">' . $hits_badge . '</td><td style="padding:10px 14px;text-align:right;"><a href="' . esc_url( $test_url ) . '" target="_blank" rel="noopener" class="button button-small" style="font-size:11px;" title="' . esc_attr__( 'Open this search on your site. Searches you make while logged in as an administrator are not counted.', 'dango-system-utilities' ) . '">' . esc_html__( 'Test ↗', 'dango-system-utilities' ) . '</a></td></tr>';
+            echo '<tr><td class="dango-term-cell" style="padding:10px 14px;font-weight:500;"><strong>' . esc_html( $row->terms ) . '</strong></td><td style="padding:10px 14px;">' . esc_html( number_format_i18n( (int) $row->searches ) ) . '</td><td style="padding:10px 14px;">' . wp_kses_post( $hits_badge ) . '</td><td style="padding:10px 14px;text-align:right;"><a href="' . esc_url( $test_url ) . '" target="_blank" rel="noopener" class="button button-small" style="font-size:11px;" title="' . esc_attr__( 'Open this search on your site. Searches you make while logged in as an administrator are not counted.', 'dango-system-utilities' ) . '">' . esc_html__( 'Test ↗', 'dango-system-utilities' ) . '</a></td></tr>';
         }
         echo '</tbody></table></div>';
     }

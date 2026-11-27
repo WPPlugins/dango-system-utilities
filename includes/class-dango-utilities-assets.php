@@ -34,8 +34,10 @@ final class Dango_Utilities_Assets {
                     'running'      => __( 'Running…', 'dango-system-utilities' ),
                     'failed'       => __( 'That did not finish. Try again, or check the server error log.', 'dango-system-utilities' ),
                     'checking'     => __( 'Checking…', 'dango-system-utilities' ),
+                    /* translators: %s: number of results */
                     'nowFinds'     => __( 'Now finds %s', 'dango-system-utilities' ),
                     'stillNothing' => __( 'Still nothing', 'dango-system-utilities' ),
+                    /* translators: %s: the text typed into the settings search */
                     'noSearch'     => __( 'Nothing on this tab matches “%s”.', 'dango-system-utilities' ),
                 ),
             )

@@ -2745,7 +2745,7 @@ final class Dango_Utilities_Admin {
                 $p['cloudflare_api_token'] ?? '',
                 'password',
                 false,
-                __( 'Create it at dash.cloudflare.com/profile/api-tokens with Zone, Cache Purge, Edit — and nothing else.', 'dango-system-utilities' ),
+                __( 'Create it at dash.cloudflare.com/profile/api-tokens with Zone, Cache Purge, Edit — and nothing else.', 'dango-system-utilities' ), // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- help text naming a page, nothing is loaded from it.
                 __( 'Lets this site ask Cloudflare to drop cached copies of a page.', 'dango-system-utilities' ),
                 __( 'Edits appear immediately instead of waiting for the cache to expire, so you can cache aggressively.', 'dango-system-utilities' ),
                 __( 'Use a scoped token, never a Global API Key: a global key can do anything to your entire Cloudflare account, and this one is stored in your database.', 'dango-system-utilities' ),
@@ -4596,7 +4596,7 @@ final class Dango_Utilities_Admin {
         header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
         header( 'Pragma: no-cache' );
         header( 'Expires: 0' );
-        echo $json;
+        echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a JSON file download (wp_json_encode output), not HTML.
         exit;
     }
 

@@ -163,7 +163,7 @@ final class Dango_Utilities_Performance {
 
     public function disable_emojis_dns_prefetch( array $urls, string $relation_type ): array {
         if ( 'dns-prefetch' === $relation_type ) {
-            $emoji_svg_url = apply_filters( 'emoji_svg_url', 'https://s.w.org/images/core/emoji/' );
+            $emoji_svg_url = apply_filters( 'emoji_svg_url', 'https://s.w.org/images/core/emoji/' ); // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- core's own emoji address, named only to remove its dns-prefetch.
             $urls          = array_diff( $urls, array( $emoji_svg_url ) );
         }
         return $urls;

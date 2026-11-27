@@ -615,7 +615,7 @@ final class Dango_Utilities_Order_Analytics {
             );
         }
 
-        $rows = $wpdb->get_results( $sql );
+        $rows = $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is the result of $wpdb->prepare() above.
 
         return $this->merge_channel_rows( is_array( $rows ) ? $rows : array() );
     }
@@ -1374,7 +1374,7 @@ final class Dango_Utilities_Order_Analytics {
             );
         }
 
-        $rows = $wpdb->get_results( $sql );
+        $rows = $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is the result of $wpdb->prepare() above.
 
         return $this->merge_city_rows( is_array( $rows ) ? $rows : array() );
     }
@@ -1489,7 +1489,7 @@ final class Dango_Utilities_Order_Analytics {
             );
         }
 
-        $row = $wpdb->get_row( $sql );
+        $row = $wpdb->get_row( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is the result of $wpdb->prepare() above.
 
         return array(
             'total_orders'     => $row ? (int) $row->total_orders : 0,
@@ -1535,7 +1535,7 @@ final class Dango_Utilities_Order_Analytics {
             );
         }
 
-        $results = $wpdb->get_results( $sql );
+        $results = $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is the result of $wpdb->prepare() above.
         return is_array( $results ) ? $results : array();
     }
 
@@ -1587,7 +1587,7 @@ final class Dango_Utilities_Order_Analytics {
             );
         }
 
-        $results = $wpdb->get_results( $sql );
+        $results = $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is the result of $wpdb->prepare() above.
         return is_array( $results ) ? $results : array();
     }
 
@@ -1602,6 +1602,7 @@ final class Dango_Utilities_Order_Analytics {
                 $start->setTime( 0, 0, 0 );
                 $end = clone $now;
                 $end->setTime( 23, 59, 59 );
+                /* translators: %s: date */
                 $label = sprintf( __( 'Today: %s', 'dango-system-utilities' ), $start->format( 'M j, Y' ) );
                 break;
 
@@ -1610,6 +1611,7 @@ final class Dango_Utilities_Order_Analytics {
                 $start->modify( '-1 day' )->setTime( 0, 0, 0 );
                 $end = clone $now;
                 $end->modify( '-1 day' )->setTime( 23, 59, 59 );
+                /* translators: %s: date */
                 $label = sprintf( __( 'Yesterday: %s', 'dango-system-utilities' ), $start->format( 'M j, Y' ) );
                 break;
 
