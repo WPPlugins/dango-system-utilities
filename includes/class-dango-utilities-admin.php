@@ -4491,6 +4491,7 @@ final class Dango_Utilities_Admin {
                 array( __( 'Call results on the orders list and on each order: confirmed, no answer, call back, rejected, who called and when, with one-tap call and WhatsApp buttons', 'dango-system-utilities' ), false ),
                 array( __( 'Order calls screen: items, delivery address and payment status on every call, and a manager approves cancelling orders nobody could reach', 'dango-system-utilities' ), false ),
                 array( __( 'Payment reminder calls: bank-transfer orders confirmed on the phone come back to the queue until the payment arrives', 'dango-system-utilities' ), false ),
+                array( __( 'Record payments received outside the website (bank, JazzCash, Easypaisa) with the slip: part, full or extra amounts, duplicate-reference warning', 'dango-system-utilities' ), false ),
                 array( __( 'Abandoned cart recovery emails, on the classic and the Block checkout', 'dango-system-utilities' ), false ),
                 array( __( 'Order origin and quick stats dashboard widgets', 'dango-system-utilities' ), false ),
             ),

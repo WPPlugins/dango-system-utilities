@@ -3,7 +3,7 @@
 
     $(function () {
         // 1. Initialize WordPress Color Picker
-        if ($.isFunction($.fn.wpColorPicker)) {
+        if (typeof $.fn.wpColorPicker === "function") {
             $('.color-field').wpColorPicker();
         }
 

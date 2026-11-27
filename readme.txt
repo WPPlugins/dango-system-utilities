@@ -4,7 +4,7 @@ Tags: woocommerce, order analytics, search analytics, security, performance
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.0
+Stable tag: 2.9.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -160,6 +160,9 @@ The plugin keeps your settings unless you tick the option to delete them on unin
 8. Weight-based shipping: price delivery by cart weight, for the delivery options you choose.
 
 == Changelog ==
+
+= 2.9.1 =
+* Fix: settings screens no longer use a jQuery call that newer WordPress versions flag as outdated.
 
 = 2.9.0 =
 * New: email alerts when someone becomes an administrator, or an administrator signs in from a new address.
