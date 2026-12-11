@@ -270,7 +270,7 @@ final class Dango_Utilities_Search_Analytics {
             return;
         }
 
-        $term = trim( wp_unslash( (string) ( get_search_query() ?: $wp_query->get( 's' ) ) ) );
+        $term = trim( wp_unslash( (string) ( get_search_query( false ) ?: $wp_query->get( 's' ) ) ) );
         if ( ! $this->is_countable_term( $term ) ) {
             return;
         }
@@ -887,9 +887,9 @@ final class Dango_Utilities_Search_Analytics {
         header( 'Content-Type: text/csv; charset=utf-8' );
         header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( $name . '-' . gmdate( 'Y-m-d' ) . '.csv' ) . '"' );
         $out = fopen( 'php://output', 'w' );
-        fputcsv( $out, $headers );
+        fputcsv( $out, $headers, ',', '"', '' );
         foreach ( $rows as $row ) {
-            fputcsv( $out, array_values( $row ) );
+            fputcsv( $out, Dango_Utilities_DB::csv_cells( array_values( (array) $row ) ), ',', '"', '' );
         }
         fclose( $out );
         exit;

@@ -144,16 +144,17 @@ final class Dango_Utilities_Cron_Manager {
                 $args  = $event['args'] ?? array();
                 $sched = $event['schedule'] ?? false;
 
+                // Take this occurrence off first, as WP-Cron does: rescheduling
+                // alone added a second copy and left this one behind. A
+                // recurring event then starts a fresh interval from now.
+                wp_unschedule_event( $time, $hook, $args );
+                if ( $sched && isset( $schedules[ $sched ] ) ) {
+                    wp_schedule_event( time() + (int) $schedules[ $sched ]['interval'], $sched, $hook, $args );
+                }
+
                 // Intentionally dispatches the selected existing cron hook so the admin can run it on demand.
                 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound
                 do_action_ref_array( $hook, $args );
-
-                // If recurring event, reschedule next occurrence; otherwise unschedule one-time event.
-                if ( $sched && isset( $schedules[ $sched ] ) ) {
-                    wp_reschedule_event( time() + (int) $schedules[ $sched ]['interval'], $sched, $hook, $args );
-                } else {
-                    wp_unschedule_event( $time, $hook, $args );
-                }
 
                 $ran = true;
                 break;
@@ -201,11 +202,11 @@ final class Dango_Utilities_Cron_Manager {
         header( 'Content-Type: text/csv; charset=utf-8' );
         header( 'Content-Disposition: attachment; filename="dango-cron-events-' . gmdate( 'Y-m-d' ) . '.csv"' );
         $out = fopen( 'php://output', 'w' );
-        fputcsv( $out, array( 'Hook', 'Schedule', 'Next Run UTC', 'Args' ) );
+        fputcsv( $out, array( 'Hook', 'Schedule', 'Next Run UTC', 'Args' ), ',', '"', '' );
         foreach ( (array) _get_cron_array() as $time => $hooks ) {
             foreach ( $hooks as $hook => $events ) {
                 foreach ( $events as $event ) {
-                    fputcsv( $out, array( $hook, $event['schedule'] ?? 'one-time', gmdate( 'Y-m-d H:i:s', $time ), wp_json_encode( $event['args'] ?? array() ) ) );
+                    fputcsv( $out, Dango_Utilities_DB::csv_cells( array( (string) $hook, (string) ( $event['schedule'] ?? 'one-time' ), gmdate( 'Y-m-d H:i:s', $time ), (string) wp_json_encode( $event['args'] ?? array() ) ) ), ',', '"', '' );
                 }
             }
         }

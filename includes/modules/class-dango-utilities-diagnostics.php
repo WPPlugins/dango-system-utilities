@@ -241,7 +241,10 @@ final class Dango_Utilities_Diagnostics {
         }
 
         $start = microtime( true );
-        $resp  = wp_remote_head( home_url( '/' ), array( 'timeout' => 6, 'sslverify' => false ) );
+        // A request to this site itself. WordPress core's own loopback checks use
+        // the same filter, which a host can set to verify its local certificate.
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's filter.
+        $resp  = wp_remote_head( home_url( '/' ), array( 'timeout' => 6, 'sslverify' => apply_filters( 'https_local_ssl_verify', false ) ) );
         $value = is_wp_error( $resp ) ? array( 'error' => $resp->get_error_message() ) : (int) round( ( microtime( true ) - $start ) * 1000 );
         set_transient( 'dango_utilities_ttfb', $value, max( 1, absint( $this->settings->get( 'diagnostics', 'cache_ttfb_minutes', 5 ) ) ) * MINUTE_IN_SECONDS );
 
@@ -412,6 +415,11 @@ final class Dango_Utilities_Diagnostics {
     }
 
     public function register_dashboard_widget(): void {
+        // Server, PHP and database details are for administrators only:
+        // every signed-in role with dashboard access would otherwise see them.
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
         wp_add_dashboard_widget(
             'dango_utilities_dashboard_widget',
             __( 'DANGO System Utilities Status', 'dango-system-utilities' ),

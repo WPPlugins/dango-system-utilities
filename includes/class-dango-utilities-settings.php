@@ -163,6 +163,7 @@ final class Dango_Utilities_Settings {
                 'report_frequency'            => 'weekly',
                 'report_include_search'       => true,
                 'report_include_health'       => true,
+                'report_include_updates'      => true,
                 // File Integrity
                 'integrity_alert_email'       => '',
                 'integrity_check_core'        => true,
@@ -278,6 +279,8 @@ final class Dango_Utilities_Settings {
                 'email_log_pro_retention_days'=> 30,
                 // Maintenance Pro
                 'maintenance_pro_custom_html' => '',
+                'maintenance_pro_title'       => '',
+                'maintenance_pro_message'     => '',
                 'maintenance_pro_countdown'   => false,
                 'maintenance_pro_end_time'    => '',
                 'maintenance_pro_allowed_ips' => '',
@@ -542,6 +545,7 @@ final class Dango_Utilities_Settings {
             ? $pro['report_frequency'] : 'weekly';
         $out['pro_settings']['report_include_search'] = ! empty( $pro['report_include_search'] );
         $out['pro_settings']['report_include_health'] = ! empty( $pro['report_include_health'] );
+        $out['pro_settings']['report_include_updates'] = array_key_exists( 'report_include_updates', $pro ) ? ! empty( $pro['report_include_updates'] ) : true;
 
         // File Integrity
         $out['pro_settings']['integrity_alert_email']   = sanitize_email( $pro['integrity_alert_email'] ?? '' );
@@ -692,6 +696,8 @@ final class Dango_Utilities_Settings {
 
         // Maintenance Pro
         $out['pro_settings']['maintenance_pro_custom_html'] = wp_kses_post( $pro['maintenance_pro_custom_html'] ?? '' );
+        $out['pro_settings']['maintenance_pro_title']       = sanitize_text_field( $pro['maintenance_pro_title'] ?? '' );
+        $out['pro_settings']['maintenance_pro_message']     = sanitize_textarea_field( $pro['maintenance_pro_message'] ?? '' );
         $out['pro_settings']['maintenance_pro_countdown']   = ! empty( $pro['maintenance_pro_countdown'] );
         $out['pro_settings']['maintenance_pro_end_time']    = sanitize_text_field( $pro['maintenance_pro_end_time'] ?? '' );
         $out['pro_settings']['maintenance_pro_allowed_ips'] = sanitize_textarea_field( $pro['maintenance_pro_allowed_ips'] ?? '' );

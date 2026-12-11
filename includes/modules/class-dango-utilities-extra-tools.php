@@ -109,7 +109,8 @@ final class Dango_Utilities_Extra_Tools {
      * persistent object caching, straightforward database bloat.
      */
     public function failed_login_alert( string $username ): void {
-        $email = (string) $this->settings->get( 'extra_tools', 'failed_login_alert_email', get_option( 'admin_email' ) );
+        $email = (string) $this->settings->get( 'extra_tools', 'failed_login_alert_email', '' );
+        $email = '' !== $email ? $email : (string) get_option( 'admin_email' ); // An emptied field means the site's admin email.
         if ( ! is_email( $email ) ) {
             return;
         }
@@ -275,7 +276,8 @@ final class Dango_Utilities_Extra_Tools {
     }
 
     private function send_alert( string $subject, string $body ): void {
-        $email = (string) $this->settings->get( 'extra_tools', 'failed_login_alert_email', get_option( 'admin_email' ) );
+        $email = (string) $this->settings->get( 'extra_tools', 'failed_login_alert_email', '' );
+        $email = '' !== $email ? $email : (string) get_option( 'admin_email' ); // An emptied field means the site's admin email.
         if ( ! is_email( $email ) ) {
             $email = (string) get_option( 'admin_email' );
         }
@@ -309,15 +311,15 @@ final class Dango_Utilities_Extra_Tools {
         header( 'Content-Disposition: attachment; filename="dango-utilities-inventory-' . gmdate( 'Y-m-d' ) . '.csv"' );
 
         $out = fopen( 'php://output', 'w' );
-        fputcsv( $out, array( 'Type', 'Name', 'Version', 'Status' ) );
+        fputcsv( $out, array( 'Type', 'Name', 'Version', 'Status' ), ',', '"', '' );
 
         $active = (array) get_option( 'active_plugins', array() );
         foreach ( get_plugins() as $file => $plugin ) {
-            fputcsv( $out, array( 'Plugin', $plugin['Name'] ?? $file, $plugin['Version'] ?? '', in_array( $file, $active, true ) ? 'Active' : 'Inactive' ) );
+            fputcsv( $out, Dango_Utilities_DB::csv_cells( array( 'Plugin', (string) ( $plugin['Name'] ?? $file ), (string) ( $plugin['Version'] ?? '' ), in_array( $file, $active, true ) ? 'Active' : 'Inactive' ) ), ',', '"', '' );
         }
 
         $theme = wp_get_theme();
-        fputcsv( $out, array( 'Theme', $theme->get( 'Name' ), $theme->get( 'Version' ), 'Active' ) );
+        fputcsv( $out, Dango_Utilities_DB::csv_cells( array( 'Theme', (string) $theme->get( 'Name' ), (string) $theme->get( 'Version' ), 'Active' ) ), ',', '"', '' );
         // Streaming a download to the php://output stream, not a real file, so
         // WP_Filesystem does not apply.
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose

@@ -7,6 +7,24 @@ final class Dango_Utilities_DB {
     // Search Analytics tables
     // -------------------------------------------------------------------------
 
+    /**
+     * Make a CSV row safe to open in a spreadsheet. A cell starting with = + - @
+     * or a tab / carriage return is read as a formula by Excel and LibreOffice,
+     * and search terms and the like come from visitors. Such a cell gets a
+     * leading apostrophe; plain numbers (including negative ones) are left alone.
+     *
+     * @param array $row Cells.
+     * @return array
+     */
+    public static function csv_cells( array $row ): array {
+        foreach ( $row as $i => $cell ) {
+            if ( is_string( $cell ) && '' !== $cell && ! is_numeric( $cell ) && false !== strpos( "=+-@\t\r", $cell[0] ) ) {
+                $row[ $i ] = "'" . $cell;
+            }
+        }
+        return $row;
+    }
+
     public static function search_summary_table(): string {
         global $wpdb;
         return $wpdb->prefix . 'dango_utilities_search_summary';
@@ -364,6 +382,12 @@ final class Dango_Utilities_DB {
 
         $removed = 0;
 
+        // With a persistent object cache (Redis, Memcached) transients never
+        // reach the options table, so the DELETE below finds nothing. Cached
+        // reports carry this generation number in their key; moving it on
+        // makes every one of them stale at once, wherever it is stored.
+        update_option( 'dango_utilities_cache_gen', self::cache_generation() + 1 );
+
         foreach ( $prefixes as $prefix ) {
             // A literal prefix of our own, not user input; escaped for LIKE all
             // the same so an underscore cannot act as a wildcard.
@@ -379,6 +403,11 @@ final class Dango_Utilities_DB {
         }
 
         return $removed;
+    }
+
+    /** Part of every cached report's key; see purge_plugin_transients(). */
+    public static function cache_generation(): int {
+        return (int) get_option( 'dango_utilities_cache_gen', 0 );
     }
 
     public static function purge_pro_logs( int $days ): array {

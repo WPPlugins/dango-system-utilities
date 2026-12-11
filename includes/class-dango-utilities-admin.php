@@ -205,7 +205,14 @@ final class Dango_Utilities_Admin {
      * on demand if it was not registered into $this->modules.
      */
     private function render_module_report_page( string $key, string $heading ): void {
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'manage_woocommerce' ) ) {
+        // The same capability the menu entry was registered with: a role given
+        // the Search Report in its settings must be able to open it, and
+        // Diagnostics stays with administrators.
+        $caps = array(
+            'search_analytics' => (string) $this->settings->get( 'search_analytics', 'view_capability', 'manage_options' ),
+            'order_analytics'  => (string) $this->settings->get( 'order_analytics', 'view_capability', 'manage_woocommerce' ),
+        );
+        if ( ! current_user_can( $caps[ $key ] ?? 'manage_options' ) ) {
             wp_die( esc_html__( 'You do not have permission to view this page.', 'dango-system-utilities' ) );
         }
 
@@ -341,7 +348,7 @@ final class Dango_Utilities_Admin {
 
         if ( 'overview' !== $tab && 'upgrade' !== $tab && 'license' !== $tab ) {
             echo '<div class="dango-search-bar-wrap" style="margin: 15px 0;">';
-            echo '<input type="text" id="dango-settings-quick-search" placeholder="' . esc_attr__( '🔍 Quick search settings on this page (e.g. heartbeat, webp, emojis, phone, telegram, purge)...', 'dango-system-utilities' ) . '" style="width: 100%; max-width: 500px; padding: 7px 12px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);">';
+            echo '<input type="text" id="dango-settings-quick-search" placeholder="' . esc_attr__( '🔍 Quick search settings on this page (e.g. heartbeat, emojis, phone, purge)...', 'dango-system-utilities' ) . '" style="width: 100%; max-width: 500px; padding: 7px 12px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);">';
             echo '</div>';
         }
 
@@ -1166,7 +1173,7 @@ final class Dango_Utilities_Admin {
             'dango_utilities_settings[pro_settings][captcha_secret_key]',
             __( 'Secret key', 'dango-system-utilities' ),
             $p['captcha_secret_key'] ?? '',
-            'text',
+            'password',
             false,
             __( 'Both keys are required. Until both are saved the captcha stays completely inactive, so a half-finished setup can never lock you out.', 'dango-system-utilities' ),
             __( 'Issued alongside the site key. Keep it private — it is only ever sent server-to-server.', 'dango-system-utilities' )
@@ -1485,7 +1492,7 @@ final class Dango_Utilities_Admin {
                 false,
                 sprintf(
                     /* translators: %s: the current visitor IP address */
-                    __( 'These skip every rule above. Your current IP address is %s.', 'dango-system-utilities' ),
+                    __( 'These are never blocked or rate limited. Ranges work too (203.0.113.0/24). Your current IP address is %s.', 'dango-system-utilities' ),
                     $this->current_ip_display()
                 ),
                 __( 'Requests from these addresses bypass both the rate limit and the block list.', 'dango-system-utilities' ),
@@ -1497,7 +1504,7 @@ final class Dango_Utilities_Admin {
                 __( 'Block these IPs entirely (one per line)', 'dango-system-utilities' ),
                 $p['firewall_ip_blacklist'] ?? '',
                 false,
-                __( 'Requests from these addresses are refused outright.', 'dango-system-utilities' ),
+                __( 'Requests from these addresses are refused outright. Ranges work too (203.0.113.0/24).', 'dango-system-utilities' ),
                 __( 'A hard block, applied before anything else.', 'dango-system-utilities' ),
                 __( 'Useful for shutting off one persistent source of abuse immediately.', 'dango-system-utilities' ),
                 __( 'Addresses are shared and reassigned constantly, so a block list ages badly and eventually blocks a real customer. Prefer the rate limit for anything ongoing.', 'dango-system-utilities' )
@@ -1559,25 +1566,11 @@ final class Dango_Utilities_Admin {
         }
 
         if ( $this->addon_section( 'pro_svg_upload', __( 'SVG Upload', 'dango-system-utilities' ), __( 'Allows SVG image files in the Media Library, sanitized to strip embedded scripts.', 'dango-system-utilities' ) ) ) {
-            $this->callout( __( 'An SVG is a document that can carry JavaScript, not just a picture — which is why WordPress blocks them by default. Leave sanitizing on, and only allow uploads from people you would trust with an administrator account.', 'dango-system-utilities' ), 'danger' );
-            echo '<table class="form-table"><tbody>';
-            $this->checkbox_row(
-                'dango_utilities_settings[pro_settings][svg_sanitize_on_upload]',
-                __( 'Sanitize every SVG on upload', 'dango-system-utilities' ),
-                (bool) ( $p['svg_sanitize_on_upload'] ?? true ),
-                false,
-                __( 'Strips script tags, event handlers and external references out of the file as it is saved.', 'dango-system-utilities' ),
-                __( 'Rewrites the uploaded file, keeping the drawing and removing anything executable.', 'dango-system-utilities' ),
-                __( 'This is what makes allowing SVG uploads reasonable at all.', 'dango-system-utilities' ),
-                __( 'Turning it off means an uploaded SVG can run JavaScript for every visitor who views it. There is almost no good reason to.', 'dango-system-utilities' ),
-                __( 'SVG uploads are blocked entirely in WordPress core', 'dango-system-utilities' ),
-                __( 'Enabled — always', 'dango-system-utilities' )
-            );
-            echo '</tbody></table>';
+            $this->callout( __( 'An SVG is a document that can carry JavaScript, not just a picture — which is why WordPress blocks them by default. Every uploaded SVG is rebuilt from a list of plain drawing elements, and anything else is removed. Still, only let people you would trust with an administrator account upload files.', 'dango-system-utilities' ), 'danger' );
             $this->end_section();
         }
 
-        if ( $this->addon_section( 'pro_file_integrity', __( 'File Integrity Monitor', 'dango-system-utilities' ), __( 'Fingerprints core, plugin and theme files and emails you when one changes unexpectedly.', 'dango-system-utilities' ) ) ) {
+        if ( $this->addon_section( 'pro_file_integrity', __( 'File Integrity Monitor', 'dango-system-utilities' ), __( 'Checks every WordPress core file against the official checksums from WordPress.org once a day, and emails you when one is changed or missing.', 'dango-system-utilities' ) ) ) {
             echo '<table class="form-table"><tbody>';
             $this->input_row(
                 'dango_utilities_settings[pro_settings][integrity_alert_email]',
@@ -1595,42 +1588,6 @@ final class Dango_Utilities_Admin {
                 __( 'Updates legitimately change files, so expect a message after every plugin or core update.', 'dango-system-utilities' ),
                 __( 'No monitoring in WordPress core', 'dango-system-utilities' ),
                 __( 'An address that is checked daily', 'dango-system-utilities' )
-            );
-            $this->checkbox_row(
-                'dango_utilities_settings[pro_settings][integrity_check_core]',
-                __( 'Watch WordPress core files', 'dango-system-utilities' ),
-                (bool) ( $p['integrity_check_core'] ?? true ),
-                false,
-                '',
-                __( 'Core files never change between updates, which makes them the clearest signal there is.', 'dango-system-utilities' ),
-                __( 'Very few false alarms, and an unexpected file in wp-includes is a near-certain compromise.', 'dango-system-utilities' ),
-                __( 'A core update produces one expected alert.', 'dango-system-utilities' ),
-                __( 'Not monitored', 'dango-system-utilities' ),
-                __( 'Enabled', 'dango-system-utilities' )
-            );
-            $this->checkbox_row(
-                'dango_utilities_settings[pro_settings][integrity_check_plugins]',
-                __( 'Watch plugin files', 'dango-system-utilities' ),
-                (bool) ( $p['integrity_check_plugins'] ?? false ),
-                false,
-                '',
-                __( 'Covers every installed plugin, which is where most injected code actually lands.', 'dango-system-utilities' ),
-                __( 'Catches a backdoor added to a plugin folder, the most common form of persistence.', 'dango-system-utilities' ),
-                __( 'Noisier: every plugin update, and any plugin that writes cache files into its own folder, raises an alert. Each scan also costs more disk reads.', 'dango-system-utilities' ),
-                __( 'Not monitored', 'dango-system-utilities' ),
-                __( 'Enabled, if you can tolerate update-day noise', 'dango-system-utilities' )
-            );
-            $this->checkbox_row(
-                'dango_utilities_settings[pro_settings][integrity_check_themes]',
-                __( 'Watch theme files', 'dango-system-utilities' ),
-                (bool) ( $p['integrity_check_themes'] ?? false ),
-                false,
-                '',
-                __( 'Covers installed themes, including the child theme you may edit yourself.', 'dango-system-utilities' ),
-                __( 'functions.php is a classic place to hide code.', 'dango-system-utilities' ),
-                __( 'If you edit your theme, every edit you make raises an alert.', 'dango-system-utilities' ),
-                __( 'Not monitored', 'dango-system-utilities' ),
-                __( 'Enabled on sites whose theme is not actively edited', 'dango-system-utilities' )
             );
             echo '</tbody></table>';
             $this->end_section();
@@ -2211,6 +2168,21 @@ final class Dango_Utilities_Admin {
         if ( $this->addon_section( 'pro_maintenance_pro', __( 'Maintenance Mode', 'dango-system-utilities' ), __( 'Shows visitors a holding page while you work, optionally with a countdown.', 'dango-system-utilities' ) ) ) {
             $this->callout( __( 'While this module is enabled, logged-out visitors see the holding page instead of your site — and so do search engines. Add your own IP below before enabling it, so you can still browse the real site.', 'dango-system-utilities' ), 'danger' );
             echo '<table class="form-table"><tbody>';
+            $this->input_row(
+                'dango_utilities_settings[pro_settings][maintenance_pro_title]',
+                __( 'Heading', 'dango-system-utilities' ),
+                (string) ( $p['maintenance_pro_title'] ?? '' ),
+                'text',
+                false,
+                __( 'Empty = "We\'ll be right back!". Not used when you paste your own page below.', 'dango-system-utilities' )
+            );
+            $this->textarea_row(
+                'dango_utilities_settings[pro_settings][maintenance_pro_message]',
+                __( 'Message', 'dango-system-utilities' ),
+                (string) ( $p['maintenance_pro_message'] ?? '' ),
+                false,
+                __( 'Empty = a short "scheduled maintenance" note. Not used when you paste your own page below.', 'dango-system-utilities' )
+            );
             $this->textarea_row(
                 'dango_utilities_settings[pro_settings][maintenance_pro_custom_html]',
                 __( 'Holding page HTML', 'dango-system-utilities' ),
@@ -2227,17 +2199,17 @@ final class Dango_Utilities_Admin {
                 (bool) ( $p['maintenance_pro_countdown'] ?? false ),
                 false,
                 '',
-                __( 'Counts down to the time set below.', 'dango-system-utilities' ),
+                __( 'Counts down to the end time set below.', 'dango-system-utilities' ),
                 __( 'Telling people when to come back keeps them from giving up entirely.', 'dango-system-utilities' ),
-                __( 'The countdown reaching zero does not end maintenance mode — you still have to switch it off. An expired countdown looks worse than none.', 'dango-system-utilities' )
+                __( 'Only as good as the time you set: if the work runs over, the site comes back before you are ready.', 'dango-system-utilities' )
             );
             $this->input_row(
                 'dango_utilities_settings[pro_settings][maintenance_pro_end_time]',
-                __( 'Countdown ends at', 'dango-system-utilities' ),
+                __( 'Maintenance ends at', 'dango-system-utilities' ),
                 $p['maintenance_pro_end_time'] ?? '',
                 'datetime-local',
                 false,
-                __( 'In the site timezone.', 'dango-system-utilities' )
+                __( 'In the site timezone. At this time maintenance mode switches itself off and the site is back. Leave empty to end it by hand.', 'dango-system-utilities' )
             );
             $this->textarea_row(
                 'dango_utilities_settings[pro_settings][maintenance_pro_allowed_ips]',
@@ -2420,7 +2392,7 @@ final class Dango_Utilities_Admin {
                 __( 'Email body', 'dango-system-utilities' ),
                 $p['ac_email_body'] ?? '',
                 false,
-                __( 'Include how to stop receiving these. It is required in most jurisdictions and it lowers spam complaints.', 'dango-system-utilities' )
+                __( 'Placeholders: {customer_name}, {cart_url} (the link that refills their cart), {site_name}. Include how to stop receiving these: it is required in most jurisdictions and it lowers spam complaints.', 'dango-system-utilities' )
             );
             $this->input_row(
                 'dango_utilities_settings[pro_settings][ac_reminder_count]',
@@ -2710,7 +2682,15 @@ final class Dango_Utilities_Admin {
             $this->end_section();
         }
 
-        if ( $this->addon_section( 'pro_stripe', __( 'Stripe Webhooks', 'dango-system-utilities' ), __( 'Verifies incoming Stripe webhook events so refunds and disputes reach your store securely.', 'dango-system-utilities' ) ) ) {
+        if ( $this->addon_section( 'pro_stripe', __( 'Stripe Webhooks', 'dango-system-utilities' ), __( 'Receives Stripe webhook events at your site, checks each one\'s signature, and keeps a log of the last 50.', 'dango-system-utilities' ) ) ) {
+            $this->callout(
+                sprintf(
+                    /* translators: %s: webhook URL */
+                    __( 'In Stripe, add an endpoint with this URL: %s. Events are refused until the signing secret below is saved.', 'dango-system-utilities' ),
+                    rest_url( 'dango-utilities/v1/stripe-webhook' )
+                ),
+                'info'
+            );
             echo '<table class="form-table"><tbody>';
             $this->input_row(
                 'dango_utilities_settings[pro_settings][stripe_webhook_secret]',
@@ -2827,6 +2807,7 @@ final class Dango_Utilities_Admin {
             );
             $this->checkbox_row( 'dango_utilities_settings[pro_settings][report_include_search]', __( 'Include search analytics', 'dango-system-utilities' ), (bool) ( $p['report_include_search'] ?? true ), false, '', __( 'Adds top and failed search terms to the report.', 'dango-system-utilities' ), __( 'Failed searches are the cheapest product and content research there is.', 'dango-system-utilities' ), __( 'Search terms occasionally contain things visitors typed by accident, and they end up in an inbox.', 'dango-system-utilities' ) );
             $this->checkbox_row( 'dango_utilities_settings[pro_settings][report_include_health]', __( 'Include site health', 'dango-system-utilities' ), (bool) ( $p['report_include_health'] ?? true ), false, '', __( 'Adds the environment and health checks to the report.', 'dango-system-utilities' ), __( 'Surfaces a growing database or an out-of-date PHP version before it becomes urgent.', 'dango-system-utilities' ), __( 'Makes the email longer.', 'dango-system-utilities' ) );
+            $this->checkbox_row( 'dango_utilities_settings[pro_settings][report_include_updates]', __( 'Include available updates', 'dango-system-utilities' ), (bool) ( $p['report_include_updates'] ?? true ), false, '', __( 'Lists plugins with an update waiting.', 'dango-system-utilities' ), __( 'Out-of-date plugins are the most common way into a WordPress site.', 'dango-system-utilities' ), __( 'Makes the email longer.', 'dango-system-utilities' ) );
             echo '</tbody></table>';
             $this->end_section();
         }
@@ -3009,7 +2990,6 @@ final class Dango_Utilities_Admin {
 
         $this->settings_purge( $s );
         $this->settings_extra_tools( $s );
-        $this->render_settings_backup_card();
 
         $p = $s['pro_settings'];
 
@@ -3090,19 +3070,6 @@ final class Dango_Utilities_Admin {
                 __( 'A table is locked or slowed for a moment while it is optimised. On a modern InnoDB database there is usually little to gain, which is why this is off by default.', 'dango-system-utilities' ),
                 __( 'Never run by WordPress core', 'dango-system-utilities' ),
                 __( 'On for older MyISAM databases or after big cleanups; off otherwise', 'dango-system-utilities' )
-            );
-            $this->input_row(
-                'dango_utilities_settings[pro_settings][cleanup_revisions_days]',
-                __( 'Delete revisions older than (days)', 'dango-system-utilities' ),
-                $p['cleanup_revisions_days'] ?? 30,
-                'number',
-                false,
-                __( 'Set 0 to keep every revision.', 'dango-system-utilities' ),
-                __( 'Removes stored revisions past this age.', 'dango-system-utilities' ),
-                __( 'Revisions are full copies of every post, and are usually the largest avoidable thing in the database.', 'dango-system-utilities' ),
-                __( 'You lose the ability to roll a post back further than this. Capping revisions on the Performance tab is the gentler way to control the same growth.', 'dango-system-utilities' ),
-                '',
-                __( '30 to 90 days', 'dango-system-utilities' )
             );
             echo '</tbody></table>';
             $this->end_section();
@@ -3224,6 +3191,7 @@ final class Dango_Utilities_Admin {
     private function render_tab_operational( string $tab ): void {
         switch ( $tab ) {
             case 'performance':
+                $this->render_module_tools( 'performance' );
                 if ( isset( $this->modules['pro_slow_query_log'] ) && method_exists( $this->modules['pro_slow_query_log'], 'render_admin' ) ) {
                     echo '<hr style="margin: 28px 0;">';
                     echo '<h3>' . esc_html__( 'Slow Query Log', 'dango-system-utilities' ) . '</h3>';
@@ -3232,6 +3200,7 @@ final class Dango_Utilities_Admin {
                 break;
 
             case 'security':
+                $this->render_module_tools( 'security' );
                 // The 2FA per-user exemption table. It was never reachable
                 // before: the module rendered a screen nothing ever called.
                 if ( isset( $this->modules['pro_two_factor'] ) && method_exists( $this->modules['pro_two_factor'], 'render_admin' ) ) {
@@ -3342,6 +3311,13 @@ final class Dango_Utilities_Admin {
                 break;
 
             case 'tools':
+                // Its import form must sit outside the settings form: a form
+                // inside a form ends the outer one early, which left Save
+                // Changes and every card below it outside any form.
+                $this->render_settings_backup_card();
+                $this->render_module_tools( 'cron_manager' );
+                $this->render_module_tools( 'data_purging' );
+                $this->render_module_tools( 'extra_tools' );
                 if ( isset( $this->modules['pro_export'] ) && method_exists( $this->modules['pro_export'], 'render_admin' ) ) {
                     echo '<hr style="margin: 28px 0;">';
                     echo '<h3>' . esc_html__( 'Data Export', 'dango-system-utilities' ) . '</h3>';
@@ -3359,6 +3335,20 @@ final class Dango_Utilities_Admin {
                 }
                 break;
         }
+    }
+
+    /**
+     * A free module's own tools screen (buttons, tables, forms of its own),
+     * drawn below the settings form. These handlers redirect back to the tab
+     * that shows them, so each one must stay on that tab.
+     */
+    private function render_module_tools( string $key ): void {
+        if ( ! isset( $this->modules[ $key ] ) || ! method_exists( $this->modules[ $key ], 'render_admin' ) ) {
+            return;
+        }
+        echo '<div class="dango-setting-card dango-module-tools" style="margin-top: 25px;">';
+        $this->modules[ $key ]->render_admin();
+        echo '</div>';
     }
 
     // -------------------------------------------------------------------------
@@ -4185,7 +4175,7 @@ final class Dango_Utilities_Admin {
             return;
         }
         // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-        echo '<tr><th scope="row">' . $this->label_with_help( $label, $help, $pros, $cons, $default, $recommended ) . '</th><td><input class="regular-text" type="' . esc_attr( $type ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) $value ) . '">' . $this->description_html( $description ) . '</td></tr>';
+        echo '<tr><th scope="row">' . $this->label_with_help( $label, $help, $pros, $cons, $default, $recommended ) . '</th><td><input class="regular-text" type="' . esc_attr( $type ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) $value ) . '"' . ( 'number' === $type ? ' step="any"' : '' ) . ( 'password' === $type ? ' autocomplete="new-password"' : '' ) . '>' . $this->description_html( $description ) . '</td></tr>';
     }
 
     public function textarea_row( string $name, string $label, string $value, bool $requires_addon = false, string $description = '', string $help = '', string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): void {
@@ -4484,7 +4474,7 @@ final class Dango_Utilities_Admin {
                 array( __( 'Channel by city: which traffic sources actually convert in which cities', 'dango-system-utilities' ), false ),
                 array( __( 'Channel by device: which traffic sources convert on phones, tablets and computers', 'dango-system-utilities' ), false ),
                 array( __( 'Month-to-date pacing against the past three months', 'dango-system-utilities' ), false ),
-                array( __( 'Top customer cities, gateway performance, peak-hour heatmap, CSV export', 'dango-system-utilities' ), false ),
+                array( __( 'Payment gateway performance, peak-hour heatmap, CSV export', 'dango-system-utilities' ), false ),
                 array( __( 'Tax-year sales summary: sales, refunds, discounts, delivery charges, tax and payment methods for a financial year, with CSV', 'dango-system-utilities' ), false ),
                 array( __( 'Advance payment on cash-on-delivery orders: the customer pays part online before dispatch, for every order or only riskier ones', 'dango-system-utilities' ), false ),
                 array( __( 'Order calls: a phone-verification queue for cash-on-delivery orders, shared by your team, with call agents who see only the queue', 'dango-system-utilities' ), false ),
@@ -4532,7 +4522,7 @@ final class Dango_Utilities_Admin {
                 array( __( 'Discord channel notifications', 'dango-system-utilities' ), false ),
                 array( __( 'Cloudflare edge cache auto-purge', 'dango-system-utilities' ), false ),
                 array( __( 'Google Analytics 4 server-side events', 'dango-system-utilities' ), false ),
-                array( __( 'Stripe webhook verification', 'dango-system-utilities' ), false ),
+                array( __( 'Stripe webhook endpoint with signature checks and an event log', 'dango-system-utilities' ), false ),
                 array( __( 'Zapier webhooks', 'dango-system-utilities' ), false ),
                 array( __( 'Browser web push notifications', 'dango-system-utilities' ), false ),
                 array( __( 'GDPR cookie consent banner', 'dango-system-utilities' ), false ),
@@ -4606,12 +4596,16 @@ final class Dango_Utilities_Admin {
         }
         check_admin_referer( 'dango_utilities_import_settings_json' );
 
-        if ( empty( $_FILES['settings_json_file']['tmp_name'] ) || ! is_uploaded_file( $_FILES['settings_json_file']['tmp_name'] ) ) {
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a temporary upload path, checked with is_uploaded_file() below.
+        $tmp = isset( $_FILES['settings_json_file']['tmp_name'] ) ? (string) $_FILES['settings_json_file']['tmp_name'] : '';
+        $err = isset( $_FILES['settings_json_file']['error'] ) ? (int) $_FILES['settings_json_file']['error'] : UPLOAD_ERR_NO_FILE;
+        if ( UPLOAD_ERR_OK !== $err || '' === $tmp || ! is_uploaded_file( $tmp ) || filesize( $tmp ) > MB_IN_BYTES ) {
             wp_safe_redirect( add_query_arg( array( 'page' => 'dango-utilities', 'tab' => 'tools', 'settings_import_error' => 1 ), admin_url( 'admin.php' ) ) );
             exit;
         }
 
-        $raw_content = file_get_contents( $_FILES['settings_json_file']['tmp_name'] );
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a just-uploaded temporary file, not a remote URL.
+        $raw_content = (string) file_get_contents( $tmp );
         $decoded     = json_decode( $raw_content, true );
 
         if ( ! is_array( $decoded ) || ( ! isset( $decoded['settings'] ) && ! isset( $decoded['modules'] ) ) ) {

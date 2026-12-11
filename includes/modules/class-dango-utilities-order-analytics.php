@@ -9,7 +9,7 @@ final class Dango_Utilities_Order_Analytics {
      * Bumped whenever the shape of the cached analytics payload changes, so a
      * stale array from a previous version can never be served to new code.
      */
-    const CACHE_VERSION = 'v6';
+    const CACHE_VERSION = 'v7';
 
     public function __construct( Dango_Utilities_Settings $settings ) {
         $this->settings = $settings;
@@ -42,8 +42,7 @@ final class Dango_Utilities_Order_Analytics {
     }
 
     public function clear_all_cache(): void {
-        global $wpdb;
-        $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_dango_oa_%' OR option_name LIKE '_transient_timeout_dango_oa_%'" );
+        Dango_Utilities_DB::purge_plugin_transients( array( 'dango_oa_' ) );
     }
 
     /**
@@ -462,7 +461,7 @@ final class Dango_Utilities_Order_Analytics {
      * Retrieves analytics from transient cache or calculates live via fast SQL.
      */
     public function get_analytics_for_period( string $period ): array {
-        $cache_key = 'dango_oa_' . md5( $period . self::CACHE_VERSION . ( self::is_hpos_active() ? '_hpos' : '_posts' ) );
+        $cache_key = 'dango_oa_' . md5( $period . self::CACHE_VERSION . Dango_Utilities_DB::cache_generation() . ( self::is_hpos_active() ? '_hpos' : '_posts' ) );
         $cached    = get_transient( $cache_key );
 
         if ( false !== $cached && is_array( $cached ) ) {
@@ -516,8 +515,45 @@ final class Dango_Utilities_Order_Analytics {
      * report says so rather than showing a chart of nothing.
      */
     public static function has_order_attribution(): bool {
-        return class_exists( '\\Automattic\\WooCommerce\\Internal\\Orders\\OrderAttributionController' )
-            || 'yes' === get_option( 'woocommerce_feature_order_attribution_enabled', 'no' );
+        // The class ships with every WooCommerce since 8.5 whether or not the
+        // feature is switched on, so it only says which default applies.
+        $default = class_exists( '\\Automattic\\WooCommerce\\Internal\\Orders\\OrderAttributionController' ) ? 'yes' : 'no';
+        return 'yes' === get_option( 'woocommerce_feature_order_attribution_enabled', $default );
+    }
+
+    /**
+     * A derived table of advance payments by the order they belong to.
+     *
+     * An advance (paid before delivery) is booked on a small child order so
+     * that its money is counted, and the main order's total drops by the same
+     * amount to what the courier collects. Reports leave the child orders out
+     * (they are not orders a customer placed) and add the paid advance back to
+     * the order it belongs to, in that order's own status bucket. Only child
+     * orders carrying an advance marker count: other plugins' child orders
+     * (marketplace sub-orders) split the parent's total rather than add to it.
+     *
+     * Joined as: LEFT JOIN {sql} adv ON ( adv.pid = <order id> ).
+     */
+    private static function advance_paid_sql( bool $hpos ): string {
+        global $wpdb;
+        $keys = "'_dango_advance_for', '_dcof_deposit_for'";
+        if ( $hpos ) {
+            $orders = $wpdb->prefix . 'wc_orders';
+            $meta   = $wpdb->prefix . 'wc_orders_meta';
+            return "( SELECT c.parent_order_id AS pid, SUM( c.total_amount ) AS paid
+                    FROM {$orders} c
+                    WHERE c.type = 'shop_order' AND c.parent_order_id > 0
+                      AND c.status IN ( 'wc-processing', 'wc-completed' )
+                      AND EXISTS ( SELECT 1 FROM {$meta} cm WHERE cm.order_id = c.id AND cm.meta_key IN ( {$keys} ) )
+                    GROUP BY c.parent_order_id )";
+        }
+        return "( SELECT c.post_parent AS pid, SUM( CAST( ct.meta_value AS DECIMAL(12,2) ) ) AS paid
+                FROM {$wpdb->posts} c
+                INNER JOIN {$wpdb->postmeta} ct ON ( ct.post_id = c.ID AND ct.meta_key = '_order_total' )
+                WHERE c.post_type = 'shop_order' AND c.post_parent > 0
+                  AND c.post_status IN ( 'wc-processing', 'wc-completed' )
+                  AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} cm WHERE cm.post_id = c.ID AND cm.meta_key IN ( {$keys} ) )
+                GROUP BY c.post_parent )";
     }
 
     /**
@@ -548,10 +584,15 @@ final class Dango_Utilities_Order_Analytics {
         // and a paid campaign alike.
         $key_medium = '_wc_order_attribution_utm_medium';
         $limit      = max( 1, min( 100, $limit ) );
+        // Rows are merged in PHP (case, brand variants), so fetch well past the
+        // table's length and cut afterwards: a LIMIT before merging dropped
+        // rows that belonged in the totals.
+        $sql_limit  = 500;
 
         if ( self::is_hpos_active() ) {
             $orders = $wpdb->prefix . 'wc_orders';
             $meta   = $wpdb->prefix . 'wc_orders_meta';
+            $adv    = self::advance_paid_sql( true );
 
             $sql = $wpdb->prepare(
                 "SELECT
@@ -563,13 +604,15 @@ final class Dango_Utilities_Order_Analytics {
                     COALESCE(SUM(CASE WHEN o.status IN ({$buckets['pipeline']}) THEN 1 ELSE 0 END), 0) AS orders_pipeline,
                     COALESCE(SUM(CASE WHEN o.status IN ({$buckets['lost']}) THEN 1 ELSE 0 END), 0) AS orders_lost,
                     COALESCE(SUM(CASE WHEN o.status IN ({$buckets['refunded']}) THEN 1 ELSE 0 END), 0) AS orders_refunded,
-                    COALESCE(SUM(o.total_amount), 0) AS gross_revenue,
-                    COALESCE(SUM(CASE WHEN o.status IN ({$buckets['delivered']}) THEN o.total_amount ELSE 0 END), 0) AS realized_revenue
+                    COALESCE(SUM(( o.total_amount + COALESCE( adv.paid, 0 ) )), 0) AS gross_revenue,
+                    COALESCE(SUM(CASE WHEN o.status IN ({$buckets['delivered']}) THEN ( o.total_amount + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS realized_revenue
                 FROM {$orders} o
                 LEFT JOIN {$meta} st ON ( o.id = st.order_id AND st.meta_key = %s )
                 LEFT JOIN {$meta} us ON ( o.id = us.order_id AND us.meta_key = %s )
                 LEFT JOIN {$meta} md ON ( o.id = md.order_id AND md.meta_key = %s )
+                LEFT JOIN {$adv} adv ON ( adv.pid = o.id )
                 WHERE o.type = 'shop_order'
+                  AND o.parent_order_id = 0
                   AND o.status NOT IN ( 'trash', 'auto-draft', 'wc-checkout-draft' )
                   AND o.date_created_gmt >= %s AND o.date_created_gmt <= %s
                 GROUP BY source_type, utm_source, utm_medium
@@ -580,9 +623,10 @@ final class Dango_Utilities_Order_Analytics {
                 $key_medium,
                 $start_gmt,
                 $end_gmt,
-                $limit
+                $sql_limit
             );
         } else {
+            $adv = self::advance_paid_sql( false );
             $sql = $wpdb->prepare(
                 "SELECT
                     COALESCE(NULLIF(TRIM(st.meta_value), ''), '') AS source_type,
@@ -593,14 +637,16 @@ final class Dango_Utilities_Order_Analytics {
                     COALESCE(SUM(CASE WHEN p.post_status IN ({$buckets['pipeline']}) THEN 1 ELSE 0 END), 0) AS orders_pipeline,
                     COALESCE(SUM(CASE WHEN p.post_status IN ({$buckets['lost']}) THEN 1 ELSE 0 END), 0) AS orders_lost,
                     COALESCE(SUM(CASE WHEN p.post_status IN ({$buckets['refunded']}) THEN 1 ELSE 0 END), 0) AS orders_refunded,
-                    COALESCE(SUM(CAST(tot.meta_value AS DECIMAL(12,2))), 0) AS gross_revenue,
-                    COALESCE(SUM(CASE WHEN p.post_status IN ({$buckets['delivered']}) THEN CAST(tot.meta_value AS DECIMAL(12,2)) ELSE 0 END), 0) AS realized_revenue
+                    COALESCE(SUM(( CAST(tot.meta_value AS DECIMAL(12,2)) + COALESCE( adv.paid, 0 ) )), 0) AS gross_revenue,
+                    COALESCE(SUM(CASE WHEN p.post_status IN ({$buckets['delivered']}) THEN ( CAST(tot.meta_value AS DECIMAL(12,2)) + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS realized_revenue
                 FROM {$wpdb->posts} p
                 LEFT JOIN {$wpdb->postmeta} st ON ( p.ID = st.post_id AND st.meta_key = %s )
                 LEFT JOIN {$wpdb->postmeta} us ON ( p.ID = us.post_id AND us.meta_key = %s )
                 LEFT JOIN {$wpdb->postmeta} md ON ( p.ID = md.post_id AND md.meta_key = %s )
                 LEFT JOIN {$wpdb->postmeta} tot ON ( p.ID = tot.post_id AND tot.meta_key = '_order_total' )
+                LEFT JOIN {$adv} adv ON ( adv.pid = p.ID )
                 WHERE p.post_type = 'shop_order'
+                  AND p.post_parent = 0
                   AND p.post_status NOT IN ( 'trash', 'auto-draft', 'wc-checkout-draft' )
                   AND p.post_date_gmt >= %s AND p.post_date_gmt <= %s
                 GROUP BY source_type, utm_source, utm_medium
@@ -611,13 +657,13 @@ final class Dango_Utilities_Order_Analytics {
                 $key_medium,
                 $start_gmt,
                 $end_gmt,
-                $limit
+                $sql_limit
             );
         }
 
         $rows = $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is the result of $wpdb->prepare() above.
 
-        return $this->merge_channel_rows( is_array( $rows ) ? $rows : array() );
+        return array_slice( $this->merge_channel_rows( is_array( $rows ) ? $rows : array() ), 0, $limit );
     }
 
     /**
@@ -1319,10 +1365,14 @@ final class Dango_Utilities_Order_Analytics {
 
         $buckets = self::status_buckets();
         $limit   = max( 1, min( 100, $limit ) );
+        // Spellings are merged in PHP, so fetch past the table's length and cut
+        // afterwards (see query_channel_performance()).
+        $sql_limit = 500;
 
         if ( self::is_hpos_active() ) {
             $orders    = $wpdb->prefix . 'wc_orders';
             $addresses = $wpdb->prefix . 'wc_order_addresses';
+            $adv       = self::advance_paid_sql( true );
 
             $sql = $wpdb->prepare(
                 "SELECT
@@ -1332,12 +1382,14 @@ final class Dango_Utilities_Order_Analytics {
                     COALESCE(SUM(CASE WHEN o.status IN ({$buckets['pipeline']}) THEN 1 ELSE 0 END), 0) AS orders_pipeline,
                     COALESCE(SUM(CASE WHEN o.status IN ({$buckets['lost']}) THEN 1 ELSE 0 END), 0) AS orders_lost,
                     COALESCE(SUM(CASE WHEN o.status IN ({$buckets['refunded']}) THEN 1 ELSE 0 END), 0) AS orders_refunded,
-                    COALESCE(SUM(o.total_amount), 0) AS gross_revenue,
-                    COALESCE(SUM(CASE WHEN o.status IN ({$buckets['delivered']}) THEN o.total_amount ELSE 0 END), 0) AS realized_revenue
+                    COALESCE(SUM(( o.total_amount + COALESCE( adv.paid, 0 ) )), 0) AS gross_revenue,
+                    COALESCE(SUM(CASE WHEN o.status IN ({$buckets['delivered']}) THEN ( o.total_amount + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS realized_revenue
                 FROM {$orders} o
                 LEFT JOIN {$addresses} sh ON ( o.id = sh.order_id AND sh.address_type = 'shipping' )
                 LEFT JOIN {$addresses} bi ON ( o.id = bi.order_id AND bi.address_type = 'billing' )
+                LEFT JOIN {$adv} adv ON ( adv.pid = o.id )
                 WHERE o.type = 'shop_order'
+                  AND o.parent_order_id = 0
                   AND o.status NOT IN ( 'trash', 'auto-draft', 'wc-checkout-draft' )
                   AND o.date_created_gmt >= %s AND o.date_created_gmt <= %s
                 GROUP BY city
@@ -1345,9 +1397,10 @@ final class Dango_Utilities_Order_Analytics {
                 LIMIT %d",
                 $start_gmt,
                 $end_gmt,
-                $limit
+                $sql_limit
             );
         } else {
+            $adv = self::advance_paid_sql( false );
             $sql = $wpdb->prepare(
                 "SELECT
                     COALESCE(NULLIF(TRIM(sh.meta_value), ''), NULLIF(TRIM(bi.meta_value), ''), '') AS city,
@@ -1356,13 +1409,15 @@ final class Dango_Utilities_Order_Analytics {
                     COALESCE(SUM(CASE WHEN p.post_status IN ({$buckets['pipeline']}) THEN 1 ELSE 0 END), 0) AS orders_pipeline,
                     COALESCE(SUM(CASE WHEN p.post_status IN ({$buckets['lost']}) THEN 1 ELSE 0 END), 0) AS orders_lost,
                     COALESCE(SUM(CASE WHEN p.post_status IN ({$buckets['refunded']}) THEN 1 ELSE 0 END), 0) AS orders_refunded,
-                    COALESCE(SUM(CAST(tot.meta_value AS DECIMAL(12,2))), 0) AS gross_revenue,
-                    COALESCE(SUM(CASE WHEN p.post_status IN ({$buckets['delivered']}) THEN CAST(tot.meta_value AS DECIMAL(12,2)) ELSE 0 END), 0) AS realized_revenue
+                    COALESCE(SUM(( CAST(tot.meta_value AS DECIMAL(12,2)) + COALESCE( adv.paid, 0 ) )), 0) AS gross_revenue,
+                    COALESCE(SUM(CASE WHEN p.post_status IN ({$buckets['delivered']}) THEN ( CAST(tot.meta_value AS DECIMAL(12,2)) + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS realized_revenue
                 FROM {$wpdb->posts} p
                 LEFT JOIN {$wpdb->postmeta} sh ON ( p.ID = sh.post_id AND sh.meta_key = '_shipping_city' )
                 LEFT JOIN {$wpdb->postmeta} bi ON ( p.ID = bi.post_id AND bi.meta_key = '_billing_city' )
                 LEFT JOIN {$wpdb->postmeta} tot ON ( p.ID = tot.post_id AND tot.meta_key = '_order_total' )
+                LEFT JOIN {$adv} adv ON ( adv.pid = p.ID )
                 WHERE p.post_type = 'shop_order'
+                  AND p.post_parent = 0
                   AND p.post_status NOT IN ( 'trash', 'auto-draft', 'wc-checkout-draft' )
                   AND p.post_date_gmt >= %s AND p.post_date_gmt <= %s
                 GROUP BY city
@@ -1370,13 +1425,13 @@ final class Dango_Utilities_Order_Analytics {
                 LIMIT %d",
                 $start_gmt,
                 $end_gmt,
-                $limit
+                $sql_limit
             );
         }
 
         $rows = $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $sql is the result of $wpdb->prepare() above.
 
-        return $this->merge_city_rows( is_array( $rows ) ? $rows : array() );
+        return array_slice( $this->merge_city_rows( is_array( $rows ) ? $rows : array() ), 0, $limit );
     }
 
     /**
@@ -1448,41 +1503,48 @@ final class Dango_Utilities_Order_Analytics {
 
         if ( self::is_hpos_active() ) {
             $table = $wpdb->prefix . 'wc_orders';
+            $adv   = self::advance_paid_sql( true );
             $sql = $wpdb->prepare(
                 "SELECT
-                    COUNT(id) AS total_orders,
-                    COALESCE(SUM(total_amount), 0) AS gross_sales,
-                    COALESCE(SUM(CASE WHEN status IN ('wc-completed', 'completed', 'wc-delivered', 'delivered') THEN 1 ELSE 0 END), 0) AS realized_orders,
-                    COALESCE(SUM(CASE WHEN status IN ('wc-completed', 'completed', 'wc-delivered', 'delivered') THEN total_amount ELSE 0 END), 0) AS realized_revenue,
-                    COALESCE(SUM(CASE WHEN status IN ('wc-processing', 'processing', 'wc-on-hold', 'on-hold') THEN 1 ELSE 0 END), 0) AS pipeline_orders,
-                    COALESCE(SUM(CASE WHEN status IN ('wc-processing', 'processing', 'wc-on-hold', 'on-hold') THEN total_amount ELSE 0 END), 0) AS pipeline_revenue,
-                    COALESCE(SUM(CASE WHEN status IN ('wc-cancelled', 'cancelled', 'wc-failed', 'failed') THEN 1 ELSE 0 END), 0) AS lost_orders,
-                    COALESCE(SUM(CASE WHEN status IN ('wc-cancelled', 'cancelled', 'wc-failed', 'failed') THEN total_amount ELSE 0 END), 0) AS lost_revenue,
-                    COALESCE(SUM(CASE WHEN status IN ('wc-refunded', 'refunded') THEN 1 ELSE 0 END), 0) AS refunded_orders,
-                    COALESCE(SUM(CASE WHEN status IN ('wc-refunded', 'refunded') THEN total_amount ELSE 0 END), 0) AS refunded_revenue
-                FROM {$table}
-                WHERE type = 'shop_order'
-                  AND date_created_gmt >= %s AND date_created_gmt <= %s",
+                    COUNT(o.id) AS total_orders,
+                    COALESCE(SUM(( o.total_amount + COALESCE( adv.paid, 0 ) )), 0) AS gross_sales,
+                    COALESCE(SUM(CASE WHEN o.status IN ('wc-completed', 'completed', 'wc-delivered', 'delivered') THEN 1 ELSE 0 END), 0) AS realized_orders,
+                    COALESCE(SUM(CASE WHEN o.status IN ('wc-completed', 'completed', 'wc-delivered', 'delivered') THEN ( o.total_amount + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS realized_revenue,
+                    COALESCE(SUM(CASE WHEN o.status IN ('wc-processing', 'processing', 'wc-on-hold', 'on-hold') THEN 1 ELSE 0 END), 0) AS pipeline_orders,
+                    COALESCE(SUM(CASE WHEN o.status IN ('wc-processing', 'processing', 'wc-on-hold', 'on-hold') THEN ( o.total_amount + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS pipeline_revenue,
+                    COALESCE(SUM(CASE WHEN o.status IN ('wc-cancelled', 'cancelled', 'wc-failed', 'failed') THEN 1 ELSE 0 END), 0) AS lost_orders,
+                    COALESCE(SUM(CASE WHEN o.status IN ('wc-cancelled', 'cancelled', 'wc-failed', 'failed') THEN ( o.total_amount + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS lost_revenue,
+                    COALESCE(SUM(CASE WHEN o.status IN ('wc-refunded', 'refunded') THEN 1 ELSE 0 END), 0) AS refunded_orders,
+                    COALESCE(SUM(CASE WHEN o.status IN ('wc-refunded', 'refunded') THEN ( o.total_amount + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS refunded_revenue
+                FROM {$table} o
+                LEFT JOIN {$adv} adv ON ( adv.pid = o.id )
+                WHERE o.type = 'shop_order'
+                  AND o.parent_order_id = 0
+                  AND o.status NOT IN ( 'trash', 'auto-draft', 'wc-checkout-draft' )
+                  AND o.date_created_gmt >= %s AND o.date_created_gmt <= %s",
                 $start_gmt,
                 $end_gmt
             );
         } else {
+            $adv = self::advance_paid_sql( false );
             $sql = $wpdb->prepare(
                 "SELECT
                     COUNT(p.ID) AS total_orders,
-                    COALESCE(SUM(CAST(m.meta_value AS DECIMAL(12,2))), 0) AS gross_sales,
+                    COALESCE(SUM(( CAST(m.meta_value AS DECIMAL(12,2)) + COALESCE( adv.paid, 0 ) )), 0) AS gross_sales,
                     COALESCE(SUM(CASE WHEN p.post_status IN ('wc-completed', 'completed', 'wc-delivered', 'delivered') THEN 1 ELSE 0 END), 0) AS realized_orders,
-                    COALESCE(SUM(CASE WHEN p.post_status IN ('wc-completed', 'completed', 'wc-delivered', 'delivered') THEN CAST(m.meta_value AS DECIMAL(12,2)) ELSE 0 END), 0) AS realized_revenue,
+                    COALESCE(SUM(CASE WHEN p.post_status IN ('wc-completed', 'completed', 'wc-delivered', 'delivered') THEN ( CAST(m.meta_value AS DECIMAL(12,2)) + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS realized_revenue,
                     COALESCE(SUM(CASE WHEN p.post_status IN ('wc-processing', 'processing', 'wc-on-hold', 'on-hold') THEN 1 ELSE 0 END), 0) AS pipeline_orders,
-                    COALESCE(SUM(CASE WHEN p.post_status IN ('wc-processing', 'processing', 'wc-on-hold', 'on-hold') THEN CAST(m.meta_value AS DECIMAL(12,2)) ELSE 0 END), 0) AS pipeline_revenue,
+                    COALESCE(SUM(CASE WHEN p.post_status IN ('wc-processing', 'processing', 'wc-on-hold', 'on-hold') THEN ( CAST(m.meta_value AS DECIMAL(12,2)) + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS pipeline_revenue,
                     COALESCE(SUM(CASE WHEN p.post_status IN ('wc-cancelled', 'cancelled', 'wc-failed', 'failed') THEN 1 ELSE 0 END), 0) AS lost_orders,
-                    COALESCE(SUM(CASE WHEN p.post_status IN ('wc-cancelled', 'cancelled', 'wc-failed', 'failed') THEN CAST(m.meta_value AS DECIMAL(12,2)) ELSE 0 END), 0) AS lost_revenue,
+                    COALESCE(SUM(CASE WHEN p.post_status IN ('wc-cancelled', 'cancelled', 'wc-failed', 'failed') THEN ( CAST(m.meta_value AS DECIMAL(12,2)) + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS lost_revenue,
                     COALESCE(SUM(CASE WHEN p.post_status IN ('wc-refunded', 'refunded') THEN 1 ELSE 0 END), 0) AS refunded_orders,
-                    COALESCE(SUM(CASE WHEN p.post_status IN ('wc-refunded', 'refunded') THEN CAST(m.meta_value AS DECIMAL(12,2)) ELSE 0 END), 0) AS refunded_revenue
+                    COALESCE(SUM(CASE WHEN p.post_status IN ('wc-refunded', 'refunded') THEN ( CAST(m.meta_value AS DECIMAL(12,2)) + COALESCE( adv.paid, 0 ) ) ELSE 0 END), 0) AS refunded_revenue
                 FROM {$wpdb->posts} p
                 LEFT JOIN {$wpdb->postmeta} m ON (p.ID = m.post_id AND m.meta_key = '_order_total')
+                LEFT JOIN {$adv} adv ON ( adv.pid = p.ID )
                 WHERE p.post_type = 'shop_order'
-                  AND p.post_status NOT IN ('trash', 'auto-draft')
+                  AND p.post_parent = 0
+                  AND p.post_status NOT IN ( 'trash', 'auto-draft', 'wc-checkout-draft' )
                   AND p.post_date_gmt >= %s AND p.post_date_gmt <= %s",
                 $start_gmt,
                 $end_gmt
@@ -1510,23 +1572,30 @@ final class Dango_Utilities_Order_Analytics {
 
         if ( self::is_hpos_active() ) {
             $table = $wpdb->prefix . 'wc_orders';
+            $adv   = self::advance_paid_sql( true );
             $sql = $wpdb->prepare(
-                "SELECT status, COUNT(*) AS count, COALESCE(SUM(total_amount), 0) AS total_amount
-                FROM {$table}
-                WHERE type = 'shop_order'
-                  AND date_created_gmt >= %s AND date_created_gmt <= %s
-                GROUP BY status
+                "SELECT o.status AS status, COUNT(*) AS count, COALESCE(SUM(( o.total_amount + COALESCE( adv.paid, 0 ) )), 0) AS total_amount
+                FROM {$table} o
+                LEFT JOIN {$adv} adv ON ( adv.pid = o.id )
+                WHERE o.type = 'shop_order'
+                  AND o.parent_order_id = 0
+                  AND o.status NOT IN ( 'trash', 'auto-draft', 'wc-checkout-draft' )
+                  AND o.date_created_gmt >= %s AND o.date_created_gmt <= %s
+                GROUP BY o.status
                 ORDER BY count DESC",
                 $start_gmt,
                 $end_gmt
             );
         } else {
+            $adv = self::advance_paid_sql( false );
             $sql = $wpdb->prepare(
-                "SELECT p.post_status AS status, COUNT(*) AS count, COALESCE(SUM(CAST(m.meta_value AS DECIMAL(12,2))), 0) AS total_amount
+                "SELECT p.post_status AS status, COUNT(*) AS count, COALESCE(SUM(( CAST(m.meta_value AS DECIMAL(12,2)) + COALESCE( adv.paid, 0 ) )), 0) AS total_amount
                 FROM {$wpdb->posts} p
                 LEFT JOIN {$wpdb->postmeta} m ON (p.ID = m.post_id AND m.meta_key = '_order_total')
+                LEFT JOIN {$adv} adv ON ( adv.pid = p.ID )
                 WHERE p.post_type = 'shop_order'
-                  AND p.post_status NOT IN ('trash', 'auto-draft')
+                  AND p.post_parent = 0
+                  AND p.post_status NOT IN ( 'trash', 'auto-draft', 'wc-checkout-draft' )
                   AND p.post_date_gmt >= %s AND p.post_date_gmt <= %s
                 GROUP BY p.post_status
                 ORDER BY count DESC",
@@ -1555,6 +1624,7 @@ final class Dango_Utilities_Order_Analytics {
                 INNER JOIN {$meta_table} m_qty ON (i.order_item_id = m_qty.order_item_id AND m_qty.meta_key = '_qty')
                 INNER JOIN {$meta_table} m_tot ON (i.order_item_id = m_tot.order_item_id AND m_tot.meta_key = '_line_total')
                 WHERE o.type = 'shop_order'
+                  AND o.parent_order_id = 0
                   AND o.status IN ('wc-completed', 'completed', 'wc-processing', 'processing', 'wc-on-hold', 'on-hold', 'wc-delivered', 'delivered')
                   AND o.date_created_gmt >= %s AND o.date_created_gmt <= %s
                   AND i.order_item_type = 'line_item'
@@ -1575,6 +1645,7 @@ final class Dango_Utilities_Order_Analytics {
                 INNER JOIN {$meta_table} m_qty ON (i.order_item_id = m_qty.order_item_id AND m_qty.meta_key = '_qty')
                 INNER JOIN {$meta_table} m_tot ON (i.order_item_id = m_tot.order_item_id AND m_tot.meta_key = '_line_total')
                 WHERE p.post_type = 'shop_order'
+                  AND p.post_parent = 0
                   AND p.post_status IN ('wc-completed', 'completed', 'wc-processing', 'processing', 'wc-on-hold', 'on-hold', 'wc-delivered', 'delivered')
                   AND p.post_date_gmt >= %s AND p.post_date_gmt <= %s
                   AND i.order_item_type = 'line_item'

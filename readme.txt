@@ -4,7 +4,7 @@ Tags: woocommerce, order analytics, search analytics, security, performance
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.9.2
+Stable tag: 2.9.6
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -12,7 +12,7 @@ See which traffic really delivers orders, what shoppers search for, and harden a
 
 == Description ==
 
-Most sites collect a stack of single-purpose plugins: one for search stats, one for cron, one to switch off XML-RPC, one for a CAPTCHA, one more for store reports. **DANGO System Utilities** puts the useful parts into one tidy settings screen. Every module starts switched off, so you load only what you use.
+Most sites collect a stack of single-purpose plugins: one for search stats, one for cron, one to switch off XML-RPC, one for a CAPTCHA, one more for store reports. **DANGO System Utilities** puts the useful parts into one tidy settings screen. Each module has its own switch, so you load only what you use.
 
 **Free, complete and private.** Nothing here is time-limited, capped or unlocked by a key. The plugin sets no cookies, adds nothing to your pages unless you ask it to, and sends nothing anywhere (the one exception is the optional Cloudflare Turnstile CAPTCHA, with your own keys).
 
@@ -160,6 +160,31 @@ The plugin keeps your settings unless you tick the option to delete them on unin
 8. Weight-based shipping: price delivery by cart weight, for the delivery options you choose.
 
 == Changelog ==
+
+= 2.9.6 =
+* Fix: Save Changes on the Tools tab works again, and so does importing a settings backup.
+* Fix: the Cron Manager, data purging buttons, inventory export and performance tools are back on their tabs.
+* Fix: running a scheduled task by hand no longer leaves a duplicate of it behind.
+* Fix: Order Analytics no longer counts checkout drafts, or payments booked as separate child orders, as orders of their own.
+* Fix: Channel and City tables keep every row in their totals.
+* Fix: search terms with symbols are stored as typed.
+* Fix: exported CSV files can no longer run as spreadsheet formulas.
+* Fix: the Search Report opens for the roles you allow, and the status widget shows only to administrators.
+* Fix: weight-based shipping uses the weight unit of your store, each package's own weight, and recalculates shipping tax.
+* Fix: the strict phone-length check works on its own.
+* Fix: writers who sign in through My Account return to the article form.
+* Fix: cached reports clear properly on sites with Redis or Memcached.
+* Fix: error notices stay on screen until you dismiss them; settings search ignores help text.
+* Uninstalling with "delete data" on also removes the debug log folder.
+
+= 2.9.5 =
+* Version number kept in step with the add-on; no changes to this plugin.
+
+= 2.9.4 =
+* Version number kept in step with the add-on; no changes to this plugin.
+
+= 2.9.3 =
+* Version number kept in step with the add-on; no changes to this plugin.
 
 = 2.9.2 =
 * Tested with WordPress 7.2.

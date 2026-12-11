@@ -35,7 +35,7 @@ final class Dango_Utilities_Data_Purging {
             }
             echo '</p>';
         } else {
-            echo '<p class="description">' . esc_html__( 'Automatic weekly maintenance is OFF, so old data is only removed when you press a button here. You can turn it on under Settings → Data Purging.', 'dango-system-utilities' ) . '</p>';
+            echo '<p class="description">' . esc_html__( 'Automatic weekly maintenance is OFF, so old data is only removed when you press a button here. Switch it on in the Data Maintenance card above.', 'dango-system-utilities' ) . '</p>';
         }
 
         $this->post_button(

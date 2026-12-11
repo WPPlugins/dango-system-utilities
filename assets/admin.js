@@ -47,10 +47,18 @@
             var $empty = $('<p class="dango-search-empty"></p>').hide();
             $panel.prepend($empty);
 
+            // What a person can see: the "?" bubbles hold long help text
+            // ("recommended", "WordPress"...) that matched nearly every row.
+            var visibleText = function ($el) {
+                var $copy = $el.clone();
+                $copy.find('.dango-help-bubble, .dango-help').remove();
+                return $copy.text().toLowerCase();
+            };
+
             var matchCard = function ($card, q) {
                 // A card matches on its own title and description as well as
                 // on its fields, so searching for a module name finds it.
-                return $card.text().toLowerCase().indexOf(q) !== -1;
+                return visibleText($card).indexOf(q) !== -1;
             };
 
             $quickSearch.on('input', function () {
@@ -81,12 +89,19 @@
                         // module by name is looking for.
                         var rowHit = false;
                         $card.find('.form-table tr').each(function () {
-                            var hit = $(this).text().toLowerCase().indexOf(q) !== -1;
+                            var hit = visibleText($(this)).indexOf(q) !== -1;
                             rowHit = rowHit || hit;
                             $(this).toggle(hit);
                         });
                         if (!rowHit) {
                             $card.find('.form-table tr').show();
+                        } else {
+                            // A sub-group left with no matching row goes too,
+                            // rather than standing as a heading over nothing.
+                            $card.find('.dango-setting-subgroup').each(function () {
+                                var $g = $(this);
+                                $g.toggle($g.find('.form-table tr:visible').length > 0);
+                            });
                         }
                     } else {
                         $card.hide();
@@ -445,9 +460,10 @@
             });
         }
 
-        // 12. Auto-dismiss dismissible notices after 5 seconds
+        // 12. Fade "saved" notices after 5 seconds. Errors and warnings stay
+        // until dismissed: a failed import must not vanish before it is read.
         setTimeout(function () {
-            $('.notice.is-dismissible').fadeOut('slow', function () {
+            $('.notice-success.is-dismissible').fadeOut('slow', function () {
                 $(this).remove();
             });
         }, 5000);

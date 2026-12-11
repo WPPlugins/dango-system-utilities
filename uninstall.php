@@ -34,6 +34,7 @@ delete_option( 'dango_utilities_email_log' );
 delete_option( 'dango_utilities_searchmeter_migrated' );
 delete_option( 'dango_utilities_task_runs' );
 delete_option( 'dango_utilities_fp_flush' );
+delete_option( 'dango_utilities_cache_gen' );
 
 // Frontend posting: the per-user "can write articles" tick. The articles
 // themselves are the site's content and stay.
@@ -68,6 +69,25 @@ foreach ( array( 'dango_utilities_', 'dango_oa_', 'dango_password_rule_', 'dango
     );
 }
 // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+// ---- Debug log folder (uploads/dango-system-utilities) ----
+// Only the files this plugin writes there: its log files, index.php and
+// .htaccess. The folder itself goes when nothing else is left in it.
+$dango_uploads = wp_upload_dir( null, false );
+if ( empty( $dango_uploads['error'] ) && ! empty( $dango_uploads['basedir'] ) ) {
+    $dango_log_dir = trailingslashit( $dango_uploads['basedir'] ) . 'dango-system-utilities';
+    if ( is_dir( $dango_log_dir ) ) {
+        foreach ( array_merge( (array) glob( $dango_log_dir . '/*.log' ), array( $dango_log_dir . '/index.php', $dango_log_dir . '/.htaccess' ) ) as $dango_file ) {
+            if ( is_file( $dango_file ) ) {
+                wp_delete_file( $dango_file );
+            }
+        }
+        if ( ! glob( $dango_log_dir . '/*' ) ) {
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- our own folder, now empty.
+            rmdir( $dango_log_dir );
+        }
+    }
+}
 
 // ---- Tables owned by this plugin ----
 // Pro's own tables are dropped by the Pro add-on's uninstall routine; this

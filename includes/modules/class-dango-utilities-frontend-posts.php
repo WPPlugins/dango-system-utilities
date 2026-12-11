@@ -87,6 +87,10 @@ final class Dango_Utilities_Frontend_Posts {
         add_filter( 'views_users', array( $this, 'users_view' ) );
 
         add_action( 'admin_post_dango_fp_create_page', array( $this, 'create_page' ) );
+        // "Sign in" sends guests to My Account with ?redirect_to=; WooCommerce's
+        // own login form only follows a posted "redirect" or the referring
+        // page, so without this the writer landed on the account dashboard.
+        add_filter( 'woocommerce_login_redirect', array( $this, 'account_login_redirect' ), 20 );
 
         if ( class_exists( 'WooCommerce' ) && $this->opt( 'account_tab' ) ) {
             add_filter( 'woocommerce_get_query_vars', array( $this, 'query_vars' ) );
@@ -211,6 +215,24 @@ final class Dango_Utilities_Frontend_Posts {
             }
         }
         return wp_login_url( $back );
+    }
+
+    /**
+     * Follow a redirect_to carried by the My Account page the shopper signed
+     * in from (the referring page WooCommerce falls back to).
+     *
+     * @param string $redirect Where WooCommerce would go.
+     */
+    public function account_login_redirect( $redirect ) {
+        $query = (string) wp_parse_url( (string) $redirect, PHP_URL_QUERY );
+        if ( '' === $query ) {
+            return $redirect;
+        }
+        parse_str( $query, $args );
+        if ( empty( $args['redirect_to'] ) || ! is_string( $args['redirect_to'] ) ) {
+            return $redirect;
+        }
+        return wp_validate_redirect( $args['redirect_to'], $redirect );
     }
 
     public function query_vars( $vars ) {

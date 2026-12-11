@@ -71,8 +71,12 @@ final class Dango_Utilities_WooCommerce {
         }
 
         if ( $this->settings->get( 'woocommerce', 'format_phone_checkout', false ) ) {
-            add_action( 'woocommerce_checkout_process', array( $this, 'validate_checkout_phone' ) );
             add_filter( 'woocommerce_process_checkout_field_billing_phone', array( $this, 'sanitize_checkout_phone' ) );
+        }
+        // The length check is its own switch: it used to run only when number
+        // formatting was on as well, so ticking it alone did nothing.
+        if ( $this->settings->get( 'woocommerce', 'format_phone_checkout', false ) || $this->settings->get( 'woocommerce', 'phone_validation_strict', false ) ) {
+            add_action( 'woocommerce_checkout_process', array( $this, 'validate_checkout_phone' ) );
         }
     }
 
@@ -374,7 +378,19 @@ View Order: %s",
             return $rates;
         }
 
-        $weight = (float) WC()->cart->get_cart_contents_weight();
+        // This package's own weight (a split cart has several packages), in kg
+        // whatever unit the store uses: the bands are set in kilograms.
+        $weight = 0.0;
+        foreach ( (array) ( $package['contents'] ?? array() ) as $item ) {
+            $product = $item['data'] ?? null;
+            if ( $product instanceof WC_Product && ! $product->is_virtual() ) {
+                $weight += (float) $product->get_weight() * (float) ( $item['quantity'] ?? 1 );
+            }
+        }
+        if ( empty( $package['contents'] ) ) {
+            $weight = (float) WC()->cart->get_cart_contents_weight();
+        }
+        $weight = (float) wc_get_weight( $weight, 'kg' );
         if ( $weight <= 0 ) {
             return $rates;
         }
@@ -388,8 +404,13 @@ View Order: %s",
 
         foreach ( $rates as $rate_id => $rate ) {
             if ( in_array( $rate->method_id, $methods, true ) ) {
-                $rates[ $rate_id ]->cost  = $cost;
-                $rates[ $rate_id ]->label = sprintf( 'Delivery (%.1fkg): %s %s', $weight, $label_prefix, number_format_i18n( $cost ) );
+                $rates[ $rate_id ]->set_cost( $cost );
+                // The tax worked out for the method's own price no longer fits.
+                if ( wc_tax_enabled() && array_sum( (array) $rate->get_taxes() ) > 0 ) {
+                    $rates[ $rate_id ]->set_taxes( WC_Tax::calc_shipping_tax( $cost, WC_Tax::get_shipping_tax_rates() ) );
+                }
+                /* translators: 1: weight in kg, 2: currency label, 3: delivery cost */
+                $rates[ $rate_id ]->set_label( sprintf( __( 'Delivery (%1$skg): %2$s %3$s', 'dango-system-utilities' ), number_format_i18n( $weight, 1 ), $label_prefix, number_format_i18n( $cost ) ) );
             }
         }
 
