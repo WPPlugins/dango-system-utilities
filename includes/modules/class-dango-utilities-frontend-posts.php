@@ -166,7 +166,12 @@ final class Dango_Utilities_Frontend_Posts {
 
     /** May the current user delete (move to the bin) this article? */
     public function can_delete( ?WP_Post $post ): bool {
-        if ( ! $this->owns( $post ) ) {
+        // Same gate as editing: someone whose writing access was taken away,
+        // or an article an editor scheduled or made private, is not theirs to bin.
+        if ( ! $this->owns( $post ) || ( ! $this->can_write() && ! current_user_can( 'delete_others_posts' ) ) ) {
+            return false;
+        }
+        if ( in_array( $post->post_status, array( 'trash', 'future', 'private' ), true ) && ! current_user_can( 'delete_others_posts' ) ) {
             return false;
         }
         if ( current_user_can( 'delete_others_posts' ) ) {
@@ -645,7 +650,10 @@ final class Dango_Utilities_Frontend_Posts {
             if ( 'single' === $mode ) {
                 $picked = array_slice( $picked, 0, 1 );
             }
-            if ( $picked ) {
+            // The form marks that its category field was on screen, so taking
+            // every category off is saved too (WordPress then files the
+            // article under the default category, as it always does).
+            if ( $picked || ! empty( $in['cats_sent'] ) ) {
                 wp_set_post_categories( $id, $picked, false );
             }
         }

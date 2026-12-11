@@ -19,6 +19,8 @@ final class Dango_Utilities_Admin {
         add_action( 'admin_post_dango_utilities_export_settings_json', array( $this, 'export_settings_json' ) );
         add_action( 'admin_post_dango_utilities_import_settings_json', array( $this, 'import_settings_json' ) );
         add_action( 'admin_post_dango_utilities_apply_recommended', array( $this, 'apply_recommended_settings' ) );
+        add_action( 'admin_post_dango_utilities_apply_preset', array( $this, 'apply_preset' ) );
+        add_action( 'wp_ajax_dango_utilities_search_index', array( $this, 'ajax_search_index' ) );
         add_filter( 'plugin_action_links_' . plugin_basename( DANGO_UTILITIES_FILE ), array( $this, 'plugin_action_links' ) );
     }
 
@@ -348,7 +350,8 @@ final class Dango_Utilities_Admin {
 
         if ( 'overview' !== $tab && 'upgrade' !== $tab && 'license' !== $tab ) {
             echo '<div class="dango-search-bar-wrap" style="margin: 15px 0;">';
-            echo '<input type="text" id="dango-settings-quick-search" placeholder="' . esc_attr__( '🔍 Quick search settings on this page (e.g. heartbeat, emojis, phone, purge)...', 'dango-system-utilities' ) . '" style="width: 100%; max-width: 500px; padding: 7px 12px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);">';
+            echo '<input type="text" id="dango-settings-quick-search" placeholder="' . esc_attr__( '🔍 Quick search settings (e.g. heartbeat, emojis, phone, purge)...', 'dango-system-utilities' ) . '" style="width: 100%; max-width: 500px; padding: 7px 12px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);">';
+            echo '<p id="dango-search-elsewhere" class="description" hidden></p>';
             echo '</div>';
         }
 
@@ -357,6 +360,61 @@ final class Dango_Utilities_Admin {
         echo '</div>';
 
         echo '</div>';
+    }
+
+    /**
+     * AJAX: the setting names on every other tab, for the quick search's
+     * "also on other tabs" line. Built in its own request — rendering a tab
+     * collects its checkbox names, and doing that while drawing the page would
+     * mix other tabs' fields into this tab's form. Cached for a day per
+     * installed module set, version and language.
+     */
+    public function ajax_search_index(): void {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( null, 403 );
+        }
+        check_ajax_referer( 'dango_utilities_search_index', 'nonce' );
+
+        $key   = 'dango_utilities_search_index_' . md5( DANGO_UTILITIES_VERSION . '|' . get_user_locale() . '|' . wp_json_encode( array_keys( $this->modules ) ) . '|' . wp_json_encode( $this->available_modules ) );
+        $index = get_transient( $key );
+        if ( ! is_array( $index ) ) {
+            $index = array();
+            $saved = $this->rendered_checkboxes;
+            foreach ( $this->tabs() as $tab => $label ) {
+                if ( in_array( $tab, array( 'overview', 'upgrade', 'license' ), true ) ) {
+                    continue;
+                }
+                ob_start();
+                try {
+                    $this->render_settings( $tab );
+                } catch ( Throwable $e ) {
+                    unset( $e );
+                }
+                $html                      = (string) ob_get_clean();
+                $this->rendered_checkboxes = $saved;
+                $index[ $tab ]             = array(
+                    'label' => $label,
+                    'url'   => admin_url( 'admin.php?page=dango-utilities&tab=' . $tab ),
+                    'items' => self::search_terms( $html ),
+                );
+            }
+            set_transient( $key, $index, DAY_IN_SECONDS );
+        }
+        wp_send_json_success( $index );
+    }
+
+    /** Headings and field names a person sees on a rendered tab (not help text). */
+    private static function search_terms( string $html ): array {
+        $out = array();
+        preg_match_all( '#<h[2-4][^>]*>(.*?)</h[2-4]>#s', $html, $h );
+        preg_match_all( '#<th scope="row">(?:<label[^>]*>)?([^<]+)#', $html, $t );
+        foreach ( array_merge( $h[1], $t[1] ) as $raw ) {
+            $text = trim( html_entity_decode( wp_strip_all_tags( $raw ), ENT_QUOTES, 'UTF-8' ) );
+            if ( '' !== $text ) {
+                $out[ $text ] = true;
+            }
+        }
+        return array_keys( $out );
     }
 
     private function current_tab(): string {
@@ -441,6 +499,15 @@ final class Dango_Utilities_Admin {
                     number_format_i18n( $applied )
                 )
             ) . '</p></div>';
+        }
+
+        if ( isset( $_GET['preset_applied'] ) ) {
+            $presets = $this->setup_presets();
+            $which   = sanitize_key( wp_unslash( $_GET['preset_applied'] ) );
+            if ( isset( $presets[ $which ] ) ) {
+                /* translators: %s: preset name */
+                echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( sprintf( __( '"%s" settings applied. Everything else was left as it was.', 'dango-system-utilities' ), $presets[ $which ]['title'] ) ) . '</p></div>';
+            }
         }
 
         if ( ! empty( $_GET['settings_imported'] ) ) {
@@ -588,6 +655,7 @@ final class Dango_Utilities_Admin {
         echo '</table>';
 
         $this->render_recommended_card();
+        $this->render_presets_card();
         $this->render_site_checks();
         $this->render_jobs_overview();
 
@@ -769,6 +837,108 @@ final class Dango_Utilities_Admin {
         echo '</button>';
         echo '</form>';
         echo '</div>';
+    }
+
+    /**
+     * Starting points by kind of site. Each is a short, named list of this
+     * plugin's own settings (and the modules that own them); applying one
+     * writes exactly those keys, like the recommendations above, and every
+     * one of them can be changed back on its tab. Nothing here touches
+     * WordPress itself, content, or an add-on.
+     *
+     * @return array<string, array{title:string,desc:string,modules:string[],values:array}>
+     */
+    private function setup_presets(): array {
+        $base = array(
+            'security'    => array( 'disable_xmlrpc' => true, 'disable_file_editor' => true, 'hide_wp_version' => true, 'disable_pingbacks' => true ),
+            'performance' => array( 'heartbeat_control' => '120s', 'limit_revisions' => 10, 'disable_emojis' => true, 'disable_embeds' => true ),
+        );
+        $presets = array();
+        if ( class_exists( 'WooCommerce' ) ) {
+            $presets['store'] = array(
+                'title'   => __( 'Online store', 'dango-system-utilities' ),
+                'desc'    => __( 'The recommended security and speed settings, plus: cart updates as quantities change, checkout phone numbers tidied and checked, balanced customer password rules, an email when an order is moved to the bin, and search and order reports.', 'dango-system-utilities' ),
+                'modules' => array( 'security', 'performance', 'woocommerce', 'order_analytics', 'search_analytics' ),
+                'values'  => $base + array(
+                    'woocommerce' => array(
+                        'auto_update_cart'          => true,
+                        'format_phone_checkout'     => true,
+                        'phone_validation_strict'   => true,
+                        'password_strength_enabled' => true,
+                        'password_policy_preset'    => 'balanced',
+                        'password_min_length'       => 8,
+                        'password_require_number'   => true,
+                        'trashed_order_alerts'      => true,
+                        'order_customer_link'       => true,
+                    ),
+                ),
+            );
+        }
+        $presets['blog'] = array(
+            'title'   => __( 'Blog or content site', 'dango-system-utilities' ),
+            'desc'    => __( 'The recommended security and speed settings, plus search analytics to see what readers look for, and the site diagnostics report.', 'dango-system-utilities' ),
+            'modules' => array( 'security', 'performance', 'search_analytics', 'diagnostics' ),
+            'values'  => $base,
+        );
+        $presets['hardened'] = array(
+            'title'   => __( 'Security first', 'dango-system-utilities' ),
+            'desc'    => __( 'The recommended security settings, application passwords switched off, and emails to the site admin address for repeated failed logins and for new administrators or administrator sign-ins from a new address.', 'dango-system-utilities' ),
+            'modules' => array( 'security' ),
+            'values'  => array(
+                'security'    => $base['security'] + array( 'disable_app_passwords' => true ),
+                'extra_tools' => array( 'login_security_enabled' => true, 'admin_alerts_enabled' => true ),
+            ),
+        );
+        return $presets;
+    }
+
+    /** "Start from a preset" on the Overview tab. */
+    private function render_presets_card(): void {
+        echo '<div class="dango-setting-card">';
+        echo '<div class="dango-card-header"><div class="dango-card-header-left"><h3 class="dango-card-title">' . esc_html__( 'Quick start by kind of site', 'dango-system-utilities' ) . '</h3></div></div>';
+        echo '<p class="dango-card-desc">' . esc_html__( 'Switches on a sensible set of modules and settings for one kind of site. Only the settings named are changed; everything else stays as it is, and each one can be changed back on its own tab.', 'dango-system-utilities' ) . '</p>';
+        echo '<div class="dango-site-presets">';
+        foreach ( $this->setup_presets() as $key => $preset ) {
+            echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="dango-site-preset">';
+            echo '<input type="hidden" name="action" value="dango_utilities_apply_preset">';
+            echo '<input type="hidden" name="preset" value="' . esc_attr( $key ) . '">';
+            wp_nonce_field( 'dango_utilities_apply_preset' );
+            echo '<strong>' . esc_html( $preset['title'] ) . '</strong>';
+            echo '<span>' . esc_html( $preset['desc'] ) . '</span>';
+            /* translators: %s: preset name */
+            echo '<p><button type="submit" class="button" data-confirm="' . esc_attr( sprintf( __( 'Apply the "%s" settings?', 'dango-system-utilities' ), $preset['title'] ) ) . '">' . esc_html__( 'Apply', 'dango-system-utilities' ) . '</button></p>';
+            echo '</form>';
+        }
+        echo '</div></div>';
+    }
+
+    public function apply_preset(): void {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have permission to change these settings.', 'dango-system-utilities' ) );
+        }
+        check_admin_referer( 'dango_utilities_apply_preset' );
+
+        $key     = isset( $_POST['preset'] ) ? sanitize_key( wp_unslash( $_POST['preset'] ) ) : '';
+        $presets = $this->setup_presets();
+        if ( ! isset( $presets[ $key ] ) ) {
+            wp_safe_redirect( $this->tab_url( 'overview' ) );
+            exit;
+        }
+
+        $input = array();
+        foreach ( $presets[ $key ]['values'] as $section => $values ) {
+            foreach ( $values as $k => $v ) {
+                $input[ $section ][ $k ] = is_bool( $v ) ? ( $v ? '1' : '0' ) : $v;
+            }
+        }
+        foreach ( $presets[ $key ]['modules'] as $module ) {
+            $input['modules'][ $module ] = '1';
+        }
+        // No rendered-checkbox list: only the named keys change.
+        $this->settings->update( $input );
+
+        wp_safe_redirect( add_query_arg( 'preset_applied', $key, $this->tab_url( 'overview' ) ) );
+        exit;
     }
 
     /** Human name for one of this plugin's own module keys. */
@@ -2351,7 +2521,7 @@ final class Dango_Utilities_Admin {
         }
 
         if ( $this->addon_section( 'pro_abandoned_cart', __( 'Abandoned Cart Recovery', 'dango-system-utilities' ), __( 'Emails shoppers who filled a cart and left without buying.', 'dango-system-utilities' ) ) ) {
-            $this->callout( __( 'These emails go to people who have not completed a purchase, which makes them marketing rather than transactional mail. Check what consent your jurisdiction requires, and make sure there is a way to opt out.', 'dango-system-utilities' ), 'danger' );
+            $this->callout( __( 'These emails go to people who have not completed a purchase, which makes them marketing rather than transactional mail. Check what consent your jurisdiction requires. Every email carries a one-click "no more cart reminders" link, and an address that uses it is never emailed again.', 'dango-system-utilities' ), 'danger' );
             echo '<table class="form-table"><tbody>';
             $this->input_row(
                 'dango_utilities_settings[pro_settings][ac_timeout_minutes]',
@@ -2392,7 +2562,7 @@ final class Dango_Utilities_Admin {
                 __( 'Email body', 'dango-system-utilities' ),
                 $p['ac_email_body'] ?? '',
                 false,
-                __( 'Placeholders: {customer_name}, {cart_url} (the link that refills their cart), {site_name}. Include how to stop receiving these: it is required in most jurisdictions and it lowers spam complaints.', 'dango-system-utilities' )
+                __( 'Placeholders: {customer_name}, {cart_url} (the link that refills their cart), {site_name}, {unsubscribe_url}. A "no more cart reminders" link is added at the end of every email unless you place {unsubscribe_url} yourself; whoever uses it is never sent another reminder.', 'dango-system-utilities' )
             );
             $this->input_row(
                 'dango_utilities_settings[pro_settings][ac_reminder_count]',
@@ -3743,12 +3913,22 @@ final class Dango_Utilities_Admin {
         echo '</tbody></table>';
 
         $wc = 'dango_utilities_settings[woocommerce]';
+        // Preset texts are translated here and handed to the script as JSON.
+        $preset_text = wp_json_encode(
+            array(
+                'relaxed'  => __( 'At least 6 characters. No character-type requirements — easiest for customers to complete checkout.', 'dango-system-utilities' ),
+                'balanced' => __( 'At least 8 characters and must include a number. A sensible default for most stores.', 'dango-system-utilities' ),
+                'strict'   => __( 'At least 12 characters and must include lowercase, uppercase, a number and a special character. Best for high-security stores.', 'dango-system-utilities' ),
+                'custom'   => __( 'Set each rule manually below.', 'dango-system-utilities' ),
+            )
+        );
         $preset_js = "(function(){
+            var text={$preset_text};
             var presets={
-                relaxed:{len:6,str:0,lower:false,upper:false,number:false,special:false,text:'At least 6 characters. No character-type requirements — easiest for customers to complete checkout.'},
-                balanced:{len:8,str:2,lower:false,upper:false,number:true,special:false,text:'At least 8 characters and must include a number. A sensible default for most stores.'},
-                strict:{len:12,str:3,lower:true,upper:true,number:true,special:true,text:'At least 12 characters and must include lowercase, uppercase, a number and a special character. Best for high-security stores.'},
-                custom:{text:'Set each rule manually below.'}
+                relaxed:{len:6,str:0,lower:false,upper:false,number:false,special:false},
+                balanced:{len:8,str:2,lower:false,upper:false,number:true,special:false},
+                strict:{len:12,str:3,lower:true,upper:true,number:true,special:true},
+                custom:{}
             };
             var q=function(n){return document.querySelector('[name=\"'+n+'\"]');};
             var sel=q('{$wc}[password_policy_preset]');
@@ -3760,7 +3940,16 @@ final class Dango_Utilities_Admin {
             var special=q('{$wc}[password_require_special]');
             var desc=document.getElementById('dango-pw-preset-desc');
             if(!sel||!len||!str)return;
-            function lock(el,locked){if(!el)return;if(el.type==='checkbox'){el.style.pointerEvents=locked?'none':'';el.style.opacity=locked?'0.6':'';}else{el.readOnly=locked;}}
+            // A preset owns these fields. readOnly does nothing on a select or a
+            // checkbox, and disabled would stop the value being saved, so the
+            // field is taken out of reach instead and announced as unavailable.
+            function lock(el,locked){
+                if(!el)return;
+                el.style.pointerEvents=locked?'none':'';
+                el.style.opacity=locked?'0.6':'';
+                if(locked){el.setAttribute('aria-disabled','true');el.tabIndex=-1;}else{el.removeAttribute('aria-disabled');el.removeAttribute('tabindex');}
+                if(el.tagName==='INPUT'&&el.type!=='checkbox'){el.readOnly=locked;}
+            }
             function apply(fill){
                 var p=presets[sel.value]||presets.custom;var custom=(sel.value==='custom');
                 [len,str,lower,upper,number,special].forEach(function(el){lock(el,!custom);});
@@ -3769,7 +3958,11 @@ final class Dango_Utilities_Admin {
                     if(lower)lower.checked=p.lower;if(upper)upper.checked=p.upper;
                     if(number)number.checked=p.number;if(special)special.checked=p.special;
                 }
-                if(desc)desc.innerHTML='<strong>'+sel.options[sel.selectedIndex].text+':</strong> '+p.text;
+                if(desc){
+                    desc.textContent='';
+                    var b=document.createElement('strong');b.textContent=sel.options[sel.selectedIndex].text+': ';
+                    desc.appendChild(b);desc.appendChild(document.createTextNode(text[sel.value]||text.custom));
+                }
             }
             sel.addEventListener('change',function(){apply(true);});
             apply(false);
@@ -4135,7 +4328,9 @@ final class Dango_Utilities_Admin {
             return '';
         }
 
-        $bubble = '<span class="dango-help-bubble">';
+        static $n = 0;
+        $id     = 'dango-help-' . ( ++$n );
+        $bubble = '<span class="dango-help-bubble" role="tooltip" id="' . esc_attr( $id ) . '">';
         if ( '' !== $text ) {
             $bubble .= '<span class="dango-help-desc">' . esc_html( $text ) . '</span>';
         }
@@ -4153,7 +4348,10 @@ final class Dango_Utilities_Admin {
         }
         $bubble .= '</span>';
 
-        return '<span class="dango-help" tabindex="0" role="note" aria-label="' . esc_attr( $text ) . '">?' . $bubble . '</span>';
+        // A focusable control: a button role and a name, with the bubble as its
+        // description (role="note" on a focusable element, and an empty
+        // aria-label whenever only pros/cons were given, read as nothing).
+        return '<span class="dango-help" tabindex="0" role="button" aria-label="' . esc_attr__( 'More about this setting', 'dango-system-utilities' ) . '" aria-describedby="' . esc_attr( $id ) . '">?' . $bubble . '</span>';
     }
 
     private function label_with_help( string $label, string $help, string $pros = '', string $cons = '', string $default = '', string $recommended = '' ): string {
@@ -4482,7 +4680,7 @@ final class Dango_Utilities_Admin {
                 array( __( 'Order calls screen: items, delivery address and payment status on every call, and a manager approves cancelling orders nobody could reach', 'dango-system-utilities' ), false ),
                 array( __( 'Payment reminder calls: bank-transfer orders confirmed on the phone come back to the queue until the payment arrives', 'dango-system-utilities' ), false ),
                 array( __( 'Record payments received outside the website (bank, JazzCash, Easypaisa) with the slip: part, full or extra amounts, duplicate-reference warning', 'dango-system-utilities' ), false ),
-                array( __( 'Abandoned cart recovery emails, on the classic and the Block checkout', 'dango-system-utilities' ), false ),
+                array( __( 'Abandoned cart recovery emails, on the classic and the Block checkout, with a one-click "no more reminders" link', 'dango-system-utilities' ), false ),
                 array( __( 'Order origin and quick stats dashboard widgets', 'dango-system-utilities' ), false ),
             ),
             __( 'Content and media', 'dango-system-utilities' ) => array(
@@ -4506,6 +4704,7 @@ final class Dango_Utilities_Admin {
                 array( __( 'Run scans, cache warm-up, database cleanup, uptime checks and reports on demand from that panel', 'dango-system-utilities' ), false ),
                 array( __( 'Plugin-only data purging and weekly maintenance', 'dango-system-utilities' ), true ),
                 array( __( 'Settings backup and one-click site clone', 'dango-system-utilities' ), true ),
+                array( __( 'Quick-start presets for an online store, a blog or a security-first site', 'dango-system-utilities' ), true ),
                 array( __( 'Recommended-settings checklist, applied in one click', 'dango-system-utilities' ), true ),
                 array( __( 'Plugin and theme inventory CSV export', 'dango-system-utilities' ), true ),
                 array( __( 'Email attempt log', 'dango-system-utilities' ), true ),

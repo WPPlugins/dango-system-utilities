@@ -70,6 +70,7 @@
                     $cards.show();
                     $('.form-table tr, .dango-setting-subgroup, .dango-group-heading, .dango-module-part, .dango-module-block').show();
                     $empty.hide();
+                    showElsewhere('');
                     return;
                 }
 
@@ -130,7 +131,43 @@
                 $empty
                     .text(noMatch.replace('%s', $(this).val().trim()))
                     .toggle(shown === 0);
+                showElsewhere(q);
             });
+
+            // Matches on the other tabs. The list of their setting names comes
+            // from the server once, on the first search, and is cached there.
+            var $elsewhere = $('#dango-search-elsewhere');
+            var index = null, loading = false, pending = '';
+            var thisTab = new URLSearchParams(window.location.search).get('tab') || '';
+            function showElsewhere(q) {
+                pending = q;
+                if (!$elsewhere.length) { return; }
+                if (!q || q.length < 2) { $elsewhere.prop('hidden', true).empty(); return; }
+                if (index === null) {
+                    if (!loading && window.dangoUtilities) {
+                        loading = true;
+                        $.post(dangoUtilities.ajaxUrl, { action: 'dango_utilities_search_index', nonce: dangoUtilities.indexNonce })
+                            .done(function (r) { index = (r && r.success && r.data) ? r.data : {}; showElsewhere(pending); })
+                            .fail(function () { index = {}; });
+                    }
+                    return;
+                }
+                $elsewhere.empty();
+                var found = 0;
+                Object.keys(index).forEach(function (tab) {
+                    if (tab === thisTab) { return; }
+                    var hits = (index[tab].items || []).filter(function (t) { return t.toLowerCase().indexOf(q) !== -1; }).length;
+                    if (!hits) { return; }
+                    $elsewhere.append(found ? ' \u00b7 ' : document.createTextNode(((dangoUtilities.i18n && dangoUtilities.i18n.elsewhere) || 'Also on other tabs:') + ' '));
+                    $('<a>').attr('href', index[tab].url + '&dango_q=' + encodeURIComponent(q)).text(index[tab].label + ' (' + hits + ')').appendTo($elsewhere);
+                    found++;
+                });
+                $elsewhere.prop('hidden', found === 0);
+            }
+
+            // Arriving from another tab's "also on" link: run that search here.
+            var preset = new URLSearchParams(window.location.search).get('dango_q');
+            if (preset) { $quickSearch.val(preset).trigger('input'); }
         }
 
         // 6. Instant keyword filter on the Search Report tables

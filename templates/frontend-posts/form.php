@@ -126,7 +126,8 @@ if ( $dango_fp_live ) {
         ?>
         <div class="dfp-form-row">
             <?php if ( $dango_fp_cat_list ) : ?>
-                <div class="dfp-form-group">
+                <div class="dfp-form-group dfp-form-col">
+                    <input type="hidden" name="cats_sent" value="1">
                     <?php if ( 'single' === $dango_fp_cats_on ) : ?>
                         <label for="dfp-cat" class="dfp-label"><?php esc_html_e( 'Category', 'dango-system-utilities' ); ?></label>
                         <select name="cats[]" id="dfp-cat" class="dfp-select">
@@ -146,7 +147,7 @@ if ( $dango_fp_live ) {
                 </div>
             <?php endif; ?>
             <?php if ( 'off' !== $dango_fp_tags_on ) : ?>
-                <div class="dfp-form-group">
+                <div class="dfp-form-group dfp-form-col">
                     <label for="dfp-tag-input" class="dfp-label"><?php esc_html_e( 'Tags', 'dango-system-utilities' ); ?> <span class="dfp-optional"><?php esc_html_e( '(up to 5)', 'dango-system-utilities' ); ?></span></label>
                     <input type="hidden" name="tags" id="dfp-tags" value="<?php echo esc_attr( $dango_fp_tags ); ?>">
                     <div class="dfp-tags-widget">

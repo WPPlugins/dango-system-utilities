@@ -50,6 +50,24 @@
 		form.addEventListener( 'input', function () {
 			dirty = true;
 		} );
+		// The visual editor types into an iframe, so its edits never reach the
+		// form's input event: listen to the editor itself.
+		function watchEditor( ed ) {
+			if ( ed && ! ed.dfpWatched ) {
+				ed.dfpWatched = true;
+				ed.on( 'change input undo redo', function () {
+					dirty = true;
+				} );
+			}
+		}
+		if ( window.tinymce ) {
+			( window.tinymce.editors || [] ).forEach( watchEditor );
+			if ( window.tinymce.on ) {
+				window.tinymce.on( 'AddEditor', function ( e ) {
+					watchEditor( e.editor );
+				} );
+			}
+		}
 		window.addEventListener( 'beforeunload', function ( e ) {
 			if ( dirty ) {
 				e.preventDefault();
@@ -296,7 +314,16 @@
 				}
 				close();
 				if ( ! document.querySelector( '.dfp-article' ) ) {
-					window.location.reload();
+					// The last article on a later page: show the page before it,
+					// not the same, now empty, page again.
+					var url = new window.URL( window.location.href );
+					var page = parseInt( url.searchParams.get( 'dfp_page' ) || '1', 10 );
+					if ( page > 1 ) {
+						url.searchParams.set( 'dfp_page', String( page - 1 ) );
+						window.location.href = url.toString();
+					} else {
+						window.location.reload();
+					}
 				}
 			} ).catch( function ( err ) {
 				close();

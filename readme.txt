@@ -4,7 +4,7 @@ Tags: woocommerce, order analytics, search analytics, security, performance
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.9.6
+Stable tag: 2.9.7
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -160,6 +160,13 @@ The plugin keeps your settings unless you tick the option to delete them on unin
 8. Weight-based shipping: price delivery by cart weight, for the delivery options you choose.
 
 == Changelog ==
+
+= 2.9.7 =
+* New: quick-start presets on the Overview tab for an online store, a blog, or a security-first setup.
+* New: the settings search also lists matches on the other tabs.
+* Settings screens fit phones better; wide tables scroll inside their card.
+* Help "?" buttons are announced properly by screen readers; password presets lock their fields reliably and are translatable.
+* Frontend Posting: removing every category from an article is saved, unsaved changes in the visual editor are noticed, deleting the last article on a page goes back a page, and categories and tags sit side by side.
 
 = 2.9.6 =
 * Fix: Save Changes on the Tools tab works again, and so does importing a settings backup.

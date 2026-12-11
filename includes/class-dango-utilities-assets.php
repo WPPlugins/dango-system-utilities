@@ -30,6 +30,7 @@ final class Dango_Utilities_Assets {
                 'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
                 'taskNonce'  => wp_create_nonce( Dango_Utilities_Tasks::NONCE ),
                 'searchNonce' => wp_create_nonce( 'dango_utilities_search_recheck' ),
+                'indexNonce'  => wp_create_nonce( 'dango_utilities_search_index' ),
                 'i18n'       => array(
                     'running'      => __( 'Running…', 'dango-system-utilities' ),
                     'failed'       => __( 'That did not finish. Try again, or check the server error log.', 'dango-system-utilities' ),
@@ -39,6 +40,7 @@ final class Dango_Utilities_Assets {
                     'stillNothing' => __( 'Still nothing', 'dango-system-utilities' ),
                     /* translators: %s: the text typed into the settings search */
                     'noSearch'     => __( 'Nothing on this tab matches “%s”.', 'dango-system-utilities' ),
+                    'elsewhere'    => __( 'Also on other tabs:', 'dango-system-utilities' ),
                 ),
             )
         );

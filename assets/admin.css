@@ -162,41 +162,33 @@
    Badges & Tags
    ========================================================================== */
 
-.dango-badge-pro,
-.dango-pro-badge {
-    display: inline-block;
-    background: linear-gradient(135deg, #f59e0b, #d97706);
-    color: #ffffff;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    padding: 2px 7px;
-    border-radius: 4px;
-    text-transform: uppercase;
-    vertical-align: middle;
-}
-
 .dango-badge-new {
     display: inline-block;
-    background: #dbeafe;
-    color: #1d4ed8;
+    background: #0ea5e9;
+    color: #fff;
     font-size: 10px;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 4px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 3px;
     text-transform: uppercase;
+    letter-spacing: .5px;
     vertical-align: middle;
 }
 
+/* "Recommended" chip beside a module title. */
 .dango-badge-rec {
     display: inline-block;
     background: #dcfce7;
     color: #15803d;
-    font-size: 11px;
+    border: 1px solid #86efac;
+    font-size: 10px;
     font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 12px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
     vertical-align: middle;
+    cursor: help;
 }
 
 .dango-badge-default {
@@ -398,7 +390,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-weight: 600;
+    font-weight: 400;
     font-size: 13px;
     color: #334155;
     cursor: pointer;
@@ -407,7 +399,7 @@
 .dango-toggle input[type="checkbox"] {
     width: 18px;
     height: 18px;
-    margin: 0;
+    margin: 0 4px 0 0;
     cursor: pointer;
 }
 
@@ -418,7 +410,7 @@
 .dango-bands-table {
     width: 100%;
     max-width: 600px;
-    margin: 12px 0 16px;
+    margin: 6px 0 10px;
     border-collapse: collapse;
     background: #ffffff;
     border: 1px solid #e2e8f0;
@@ -429,7 +421,7 @@
 .dango-bands-table th {
     background: #f8fafc;
     border-bottom: 1px solid #e2e8f0;
-    padding: 8px 12px;
+    padding: 4px 8px;
     font-size: 12px;
     font-weight: 700;
     color: #475569;
@@ -437,13 +429,14 @@
 }
 
 .dango-bands-table td {
-    padding: 8px 12px;
+    padding: 4px 8px;
+    text-align: left;
     border-bottom: 1px solid #f1f5f9;
     vertical-align: middle;
 }
 
 .dango-bands-table input {
-    width: 100%;
+    width: 110px;
     max-width: 160px;
 }
 
@@ -539,10 +532,6 @@
 /* Settings-screen chrome (was previously printed inline). */
 .dango-module-heading { display: flex; align-items: center; gap: 10px; font-size: 1em; border-top: 1px solid #e2e8f0; margin-top: 20px; padding-top: 14px; }
 .dango-module-heading:first-of-type { border-top: none; margin-top: 0; }
-.dango-badge-new { background: #0ea5e9; color: #fff; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 3px; text-transform: uppercase; letter-spacing: .5px; }
-.dango-pro-badge { background: #f59e0b; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 3px; text-transform: uppercase; letter-spacing: .5px; }
-.dango-toggle { font-size: 13px; font-weight: 400; }
-.dango-toggle input[type=checkbox] { margin-right: 4px; }
 .dango-stat-cards { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
 .dango-stat-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px 20px; min-width: 140px; }
 .dango-stat-card strong { display: block; font-size: 22px; color: #1e293b; }
@@ -559,9 +548,6 @@
 .dango-check-good .dango-check-icon { color: #0f834d; }
 .dango-check-warn .dango-check-icon { color: #b45309; }
 .dango-check-bad .dango-check-icon { color: #b91c1c; }
-.dango-bands-table { border-collapse: collapse; margin: 6px 0 10px; }
-.dango-bands-table th, .dango-bands-table td { padding: 4px 8px; text-align: left; }
-.dango-bands-table input { width: 110px; }
 .dango-preset-cards { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 14px; }
 .dango-preset-card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 14px; cursor: pointer; background: #fff; min-width: 150px; }
 .dango-preset-card.selected { border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; }
@@ -631,20 +617,6 @@
     margin: 4px 0 0;
     font-size: 12px;
     color: #64748b;
-}
-
-/* "Recommended" chip beside a module title. */
-.dango-badge-rec {
-    background: #dcfce7;
-    color: #15803d;
-    border: 1px solid #86efac;
-    font-size: 10px;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 3px;
-    text-transform: uppercase;
-    letter-spacing: .5px;
-    cursor: help;
 }
 
 /* Consequence callouts: the thing a field label cannot say on its own. */
@@ -977,3 +949,36 @@
 @media (max-width: 600px) {
     .dango-module-block { padding: 2px 8px 8px; }
 }
+
+/* Phones and narrow windows: labels above fields (as WordPress core does), and
+   wide data tables scroll sideways inside their card instead of overflowing it. */
+@media screen and (max-width: 782px) {
+    .dango-setting-card .form-table th { width: auto; }
+    .dango-utilities-wrap table:not(.form-table),
+    .dango-utilities-wrap .dango-setting-card table.widefat { display: block; max-width: 100%; overflow-x: auto; position: relative; }
+    .dango-utilities-wrap .form-table td input.regular-text,
+    .dango-utilities-wrap .form-table td textarea,
+    .dango-utilities-wrap .form-table td select { max-width: 100%; box-sizing: border-box; }
+    .dango-utilities-wrap .dango-card,
+    .dango-utilities-wrap .dango-setting-card { max-width: 100%; min-width: 0; box-sizing: border-box; }
+    .dango-utilities-wrap .dango-diagnostics-grid,
+    .dango-utilities-wrap .dango-status-grid { grid-template-columns: minmax(0, 1fr); }
+    .dango-utilities-wrap .dango-diagnostics-grid > *,
+    .dango-utilities-wrap .dango-status-grid > * { min-width: 0; }
+    /* Rows laid out with inline flex styles (report headers, stat boxes, button bars) wrap instead of running off screen. */
+    .dango-utilities-wrap [style*="display: flex"],
+    .dango-utilities-wrap [style*="display:flex"],
+    .dango-utilities-wrap [style*="display: inline-flex"],
+    .dango-utilities-wrap [style*="display:inline-flex"] { flex-wrap: wrap; max-width: 100%; }
+    .dango-utilities-wrap [style*="display: flex"] > *,
+    .dango-utilities-wrap [style*="display:flex"] > * { min-width: 0; }
+    .dango-utilities-wrap .dango-setting-card .button { white-space: normal; height: auto; max-width: 100%; }
+}
+
+/* Quick start presets (Overview). */
+.dango-site-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 8px 0 4px; }
+.dango-site-preset { border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; background: #f8fafc; display: flex; flex-direction: column; }
+.dango-site-preset strong { color: #0f172a; margin-bottom: 4px; }
+.dango-site-preset span { font-size: 12px; color: #64748b; line-height: 1.5; flex: 1 1 auto; }
+.dango-site-preset p { margin: 10px 0 0; }
+#dango-search-elsewhere { margin: 6px 0 0; }
